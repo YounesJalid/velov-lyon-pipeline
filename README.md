@@ -29,7 +29,8 @@ La collecte prévue (toutes les 5 minutes) reste bien en dessous de la fréquenc
 | Structure du projet et configuration | fait |
 | Collecteur GBFS (validation, retries, logs) | fait |
 | Stockage DuckDB sans doublons | fait |
-| Planification (Planificateur de tâches Windows, puis VM cloud) | prévu |
+| Planification : Planificateur de tâches Windows | fait |
+| Planification : migration vers une VM cloud | prévu |
 | CI GitHub Actions (pytest + ruff) | prévu |
 | Météo Open-Meteo | prévu |
 | Transformations SQL | prévu |
@@ -56,7 +57,19 @@ velov-collect            # collecte un relevé et l'enregistre dans la base
 velov-collect --dry-run  # collecte et affiche un résumé, sans écrire
 ```
 
-Codes de sortie : `0` succès, `1` échec de collecte (réseau, flux invalide ; enregistré dans `collection_runs`), `2` erreur de base de données. Les logs sont écrits dans `logs/collector.log` (heure locale de la machine).
+### Planification (Windows)
+
+La collecte automatique utilise le Planificateur de tâches Windows (tâche `VelovCollector`, toutes les 5 minutes, sans fenêtre console) :
+
+```powershell
+.\scripts\install_scheduled_task.ps1     # créer ou remplacer la tâche
+.\scripts\uninstall_scheduled_task.ps1   # supprimer la tâche (la base n'est pas touchée)
+velov-check                              # la collecte tourne-t-elle ? (code 0 = OK, 1 = alerte)
+```
+
+Limites connues de cette option : pas de collecte quand le PC est éteint, en veille ou sans session ouverte. `velov-check` liste les trous de collecte. Une migration vers une machine cloud est prévue.
+
+Codes de sortie de `velov-collect` : `0` succès, `1` échec de collecte (réseau, flux invalide ; enregistré dans `collection_runs`), `2` erreur de base de données. Les logs sont écrits dans `logs/collector.log` (heure locale de la machine).
 
 ## Installation
 
