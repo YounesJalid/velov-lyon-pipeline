@@ -1,0 +1,9 @@
+# Normaliser les fins de ligne (développement sous Windows, CI sous Linux)
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+*.png binary
+*.jpg binary
+*.duckdb binary
+*.parquet binary

@@ -221,3 +221,28 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# ---------------------------------------------------------------
+# Projet velov-lyon-pipeline
+# ---------------------------------------------------------------
+# Données collectées et bases locales : jamais dans Git
+data/
+*.duckdb
+*.duckdb.wal
+*.parquet
+*.db
+*.sqlite
+
+# Logs du collecteur
+logs/
+*.log
+
+# Secrets (garder uniquement .env.example)
+.env.*
+!.env.example
+
+# Éditeurs / OS
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store
