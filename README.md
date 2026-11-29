@@ -1,0 +1,79 @@
+# velov-lyon-pipeline
+
+Pipeline de données temps réel sur les stations **Vélo'v** de la Métropole de Lyon : collecte automatique, stockage, analyse SQL, dashboard et (plus tard) prévision de disponibilité.
+
+> **État du projet : en cours de construction.** Les sections marquées « prévu » ne sont pas encore réalisées.
+
+## Objectif
+
+Constituer mon propre historique de disponibilité des stations, l'analyser (taux de remplissage, heures critiques, stations vides/pleines, effet de la météo), puis prévoir le nombre de vélos disponibles dans une station à un horizon d'une heure.
+
+## Source des données
+
+| Élément | Valeur | Vérifié |
+|---|---|---|
+| Jeu de données | « Stations Vélo'v de la Métropole de Lyon - disponibilités temps réel » (Métropole de Lyon / JCDecaux) | 2026-11-29 |
+| Fiches | [data.gouv.fr](https://www.data.gouv.fr/datasets/stations-velov-de-la-metropole-de-lyon-disponibilites-temps-reel), [transport.data.gouv.fr](https://transport.data.gouv.fr/datasets/stations-velov-de-la-metropole-de-lyon-disponibilites-temps-reel) | 2026-11-29 |
+| Format | GBFS 2.3 | 2026-11-29 |
+| Auto-découverte | `https://download.data.grandlyon.com/files/rdata/jcd_jcdecaux.jcdvelov/gbfs.json` | 2026-11-29 |
+| Flux utilisés | `station_information.json` (467 stations), `station_status.json` | 2026-11-29 |
+| Licence | Licence Ouverte v2.0 (Etalab), d'après data.gouv.fr ; le flux renvoie aussi vers la [licence ouverte JCDecaux](https://developer.jcdecaux.com/files/Open-Licence-fr.pdf) | 2026-11-29 |
+| Fréquence de mise à jour | ~60 s (mesurée : `last_updated` de `station_status` change environ chaque minute) | 2026-11-29 |
+
+La collecte prévue (toutes les 5 minutes) reste bien en dessous de la fréquence de mise à jour du flux.
+
+## Architecture
+
+| Étape | État |
+|---|---|
+| Structure du projet et configuration | fait |
+| Collecteur GBFS (validation, retries, logs) | prévu |
+| Stockage DuckDB sans doublons | prévu |
+| Planification (Planificateur de tâches Windows, puis VM cloud) | prévu |
+| CI GitHub Actions (pytest + ruff) | prévu |
+| Météo Open-Meteo | prévu |
+| Transformations SQL | prévu |
+| Notebook d'exploration | prévu |
+| Dashboard Streamlit | prévu |
+| Prévision | prévu (après 4 à 6 semaines de données) |
+
+## Installation
+
+Prérequis : Python 3.11 ou plus récent.
+
+```powershell
+py -3.13 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -e ".[dev]"
+```
+
+Configuration facultative : copier `.env.example` en `.env` et modifier les valeurs voulues.
+
+## Tests et qualité
+
+```powershell
+pytest
+ruff check .
+ruff format --check .
+```
+
+Les tests n'appellent jamais le réseau : les réponses de l'API sont simulées.
+
+## Structure du dépôt
+
+```
+src/velov_pipeline/   code du pipeline (package Python)
+tests/                tests pytest
+notebooks/            exploration des données
+scripts/              scripts d'exploitation (planification, vérifications)
+data/                 base DuckDB locale (ignorée par Git)
+logs/                 journaux du collecteur (ignorés par Git)
+```
+
+## Résultats
+
+Prévu : cette section sera rédigée à partir des résultats réellement obtenus.
+
+## Licence
+
+Code sous licence MIT. Les données Vélo'v restent soumises à leur propre licence (voir ci-dessus).
