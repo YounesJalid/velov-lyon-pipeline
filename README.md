@@ -69,6 +69,32 @@ La collecte automatique utilise le Planificateur de tâches Windows (tâche `Vel
 velov-check                              # la collecte tourne-t-elle ? (code 0 = OK, 1 = alerte)
 ```
 
+#### Dossier de déploiement séparé
+
+La tâche planifiée ne tourne **pas** depuis le dossier de développement : elle utilise un second clone du dépôt, qui reste sur `main` et possède son propre environnement Python, sa base et ses logs. Changer de branche ou casser du code en développement n'interrompt donc pas la collecte.
+
+| Dossier | Rôle | Branche |
+|---|---|---|
+| `velov-lyon-pipeline` | développement | `develop`, `feature/*` |
+| `velov-lyon-pipeline-deploy` | collecte planifiée (`data/velov.duckdb`, `logs/`) | `main` uniquement |
+
+Mise en place (une fois) :
+
+```powershell
+git clone https://github.com/YounesJalid/velov-lyon-pipeline.git ..\velov-lyon-pipeline-deploy
+cd ..\velov-lyon-pipeline-deploy
+py -3.13 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -e .
+.\scripts\install_scheduled_task.ps1    # la tâche pointe vers ce dossier
+```
+
+Après chaque fusion dans `main` : `.\scripts\update_deployment.ps1` (depuis le dossier de déploiement). Le script met la tâche en pause, fait un `git pull --ff-only`, réinstalle le package, puis relance la tâche.
+
+Pour lire les données collectées depuis le dossier de développement (notebook, dashboard) : DuckDB n'autorise qu'**un seul processus écrivain, ou plusieurs lecteurs, mais pas les deux en même temps**. Une connexion laissée ouverte, même en lecture seule, fait donc échouer la collecte suivante (l'échec apparaît dans `logs/collector.log` et comme trou dans `velov-check`). Deux bonnes pratiques :
+
+- ouvrir en lecture seule, interroger, puis fermer aussitôt (`with duckdb.connect(chemin, read_only=True) as con: ...`) ;
+- pour une longue session d'analyse, travailler sur une **copie** de la base.
+
 Limites connues de cette option : pas de collecte quand le PC est éteint, en veille ou sans session ouverte. `velov-check` liste les trous de collecte. Une migration vers une machine cloud est prévue.
 
 Codes de sortie de `velov-collect` : `0` succès, `1` échec de collecte (réseau, flux invalide ; enregistré dans `collection_runs`), `2` erreur de base de données. Les logs sont écrits dans `logs/collector.log` (heure locale de la machine).
