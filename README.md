@@ -27,8 +27,8 @@ La collecte prévue (toutes les 5 minutes) reste bien en dessous de la fréquenc
 | Étape | État |
 |---|---|
 | Structure du projet et configuration | fait |
-| Collecteur GBFS (validation, retries, logs) | prévu |
-| Stockage DuckDB sans doublons | prévu |
+| Collecteur GBFS (validation, retries, logs) | fait |
+| Stockage DuckDB sans doublons | fait |
 | Planification (Planificateur de tâches Windows, puis VM cloud) | prévu |
 | CI GitHub Actions (pytest + ruff) | prévu |
 | Météo Open-Meteo | prévu |
@@ -36,6 +36,27 @@ La collecte prévue (toutes les 5 minutes) reste bien en dessous de la fréquenc
 | Notebook d'exploration | prévu |
 | Dashboard Streamlit | prévu |
 | Prévision | prévu (après 4 à 6 semaines de données) |
+
+## Modèle de données
+
+Base DuckDB locale (`data/velov.duckdb`), schéma dans [`schema.sql`](src/velov_pipeline/storage/schema.sql). Toutes les dates sont en UTC.
+
+| Table | Contenu | Clé |
+|---|---|---|
+| `stations` | caractéristiques des stations (nom, position, capacité), mises à jour en place | `station_id` |
+| `station_status` | un relevé par station et par version du flux | `(station_id, feed_last_updated_utc)` |
+| `collection_runs` | journal de chaque exécution du collecteur (succès ou erreur) | `run_id` |
+
+Choix de la clé de `station_status` : `last_reported` n'est **pas** utilisé comme clé, car une vérification sur le flux réel (2026-11-29) a montré que les compteurs d'une station peuvent changer sans que `last_reported` ne change (36 stations sur 467 en ~2 minutes).
+
+## Utilisation
+
+```powershell
+velov-collect            # collecte un relevé et l'enregistre dans la base
+velov-collect --dry-run  # collecte et affiche un résumé, sans écrire
+```
+
+Codes de sortie : `0` succès, `1` échec de collecte (réseau, flux invalide ; enregistré dans `collection_runs`), `2` erreur de base de données. Les logs sont écrits dans `logs/collector.log` (heure locale de la machine).
 
 ## Installation
 
