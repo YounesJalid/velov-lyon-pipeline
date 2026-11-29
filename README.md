@@ -1,5 +1,7 @@
 # velov-lyon-pipeline
 
+[![CI](https://github.com/YounesJalid/velov-lyon-pipeline/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/YounesJalid/velov-lyon-pipeline/actions/workflows/ci.yml)
+
 Pipeline de données temps réel sur les stations **Vélo'v** de la Métropole de Lyon : collecte automatique, stockage, analyse SQL, dashboard et (plus tard) prévision de disponibilité.
 
 > **État du projet : en cours de construction.** Les sections marquées « prévu » ne sont pas encore réalisées.
@@ -31,7 +33,7 @@ La collecte prévue (toutes les 5 minutes) reste bien en dessous de la fréquenc
 | Stockage DuckDB sans doublons | fait |
 | Planification : Planificateur de tâches Windows | fait |
 | Planification : migration vers une VM cloud | prévu |
-| CI GitHub Actions (pytest + ruff) | prévu |
+| CI GitHub Actions (pytest + ruff) | fait |
 | Météo Open-Meteo | prévu |
 | Transformations SQL | prévu |
 | Notebook d'exploration | prévu |
