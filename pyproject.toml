@@ -23,6 +23,9 @@ dev = [
     "ruff>=0.6",
 ]
 
+[project.scripts]
+velov-collect = "velov_pipeline.cli:main"
+
 [project.urls]
 Repository = "https://github.com/YounesJalid/velov-lyon-pipeline"
 
