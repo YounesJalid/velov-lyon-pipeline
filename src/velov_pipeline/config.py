@@ -59,6 +59,12 @@ class Settings(BaseSettings):
     log_dir: Path = PROJECT_ROOT / "logs"
     log_level: str = "INFO"
 
+    # --- Analyse : base de production à copier (dossier de déploiement) et copie locale
+    analysis_source_db: Path = (
+        PROJECT_ROOT.parent / "velov-lyon-pipeline-deploy" / "data" / "velov.duckdb"
+    )
+    analysis_db_path: Path = PROJECT_ROOT / "data" / "analysis.duckdb"
+
 
 @lru_cache
 def get_settings() -> Settings:
