@@ -49,7 +49,7 @@ Limite importante : pour les heures passées, cet endpoint renvoie des **sorties
 | CI GitHub Actions (pytest + ruff) | fait |
 | Météo Open-Meteo | fait |
 | Transformations SQL | fait |
-| Notebook d'exploration | prévu |
+| Notebook d'exploration | première analyse faite sur 29 relevés (conclusions provisoires, à réécrire avec plus de données) |
 | Dashboard Streamlit | prévu |
 | Prévision | prévu (après 4 à 6 semaines de données) |
 
@@ -75,7 +75,7 @@ Définies dans [`transforms.sql`](src/velov_pipeline/storage/transforms.sql), re
 |---|---|
 | `v_station_fill` | un relevé par ligne : taux de remplissage, état (`vide`, `pleine`, `normal`, `hors_service`), heure locale, jour ISO, `semaine`/`weekend` |
 | `v_hourly_profile` | par station × type de jour × heure locale : remplissage moyen, part du temps vide, part du temps pleine |
-| `v_empty_full_episodes` | un épisode vide ou plein par ligne : début, fin, durée, nombre de relevés, épisode en cours ou non |
+| `v_empty_full_episodes` | un épisode vide ou plein par ligne : début, fin, durée, nombre de relevés, épisode en cours ou non, censure (`censored_start` / `censored_end` : épisode collé au début des données, à un trou ou à la fin, dont le début ou la durée réels sont inconnus) |
 | `v_station_ranking` | par station : part du temps vide/pleine, heure la plus critique, nombre d'épisodes |
 
 Définitions retenues et pourquoi :
@@ -137,6 +137,18 @@ Pour lire les données collectées depuis le dossier de développement (notebook
 Limites connues de cette option : pas de collecte quand le PC est éteint, en veille ou sans session ouverte. `velov-check` liste les trous de collecte. Une migration vers une machine cloud est prévue.
 
 Codes de sortie de `velov-collect` : `0` succès, `1` échec de collecte (réseau, flux invalide ; enregistré dans `collection_runs`), `2` erreur de base de données. Les logs sont écrits dans `logs/collector.log` (heure locale de la machine).
+
+## Exploration (notebook)
+
+Le notebook [`01_exploration.ipynb`](notebooks/01_exploration.ipynb) travaille sur une **copie** de la base de production, jamais sur la base elle-même (une connexion ouverte bloquerait la collecte) :
+
+```powershell
+python -m pip install -e ".[notebook]"
+velov-snapshot                      # copie la base du dossier de déploiement vers data/analysis.duckdb
+python -m jupyter lab               # lancer Jupyter avec le Python du venv
+```
+
+`velov-snapshot` ouvre la base source en lecture seule une fraction de seconde, copie tables et vues, et réessaie si le collecteur est en train d'écrire. Chemins configurables : `VELOV_ANALYSIS_SOURCE_DB`, `VELOV_ANALYSIS_DB_PATH`.
 
 ## Installation
 
