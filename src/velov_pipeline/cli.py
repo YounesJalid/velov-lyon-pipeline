@@ -15,8 +15,9 @@ from velov_pipeline.config import get_settings
 from velov_pipeline.gbfs.collector import GbfsCollector
 from velov_pipeline.gbfs.http import GbfsHttpError
 from velov_pipeline.logging_setup import setup_logging
-from velov_pipeline.pipeline import run_collection
+from velov_pipeline.pipeline import run_collection, update_weather_if_due
 from velov_pipeline.storage import DuckDBStore
+from velov_pipeline.weather.client import WeatherClient
 
 logger = logging.getLogger("velov_pipeline.cli")
 
@@ -47,6 +48,7 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="ne met pas à jour la table stations (seulement les relevés d'état)",
     )
+    parser.add_argument("--skip-weather", action="store_true", help="ne met pas à jour la météo")
     args = parser.parse_args(argv)
 
     settings = get_settings()
@@ -60,6 +62,14 @@ def main(argv: list[str] | None = None) -> int:
                 result = run_collection(
                     collector, store, with_information=not args.skip_information
                 )
+                # Après les vélos, et sans effet sur le code de sortie : au plus une fois par heure.
+                if not args.skip_weather:
+                    with WeatherClient(settings) as weather:
+                        update_weather_if_due(
+                            weather,
+                            store,
+                            refresh_every=timedelta(minutes=settings.weather_refresh_min),
+                        )
         except duckdb.Error as exc:
             # Ex. : base verrouillée par un autre programme, disque plein.
             logger.error("Erreur de base de données (%s) : %s", settings.db_path, exc)

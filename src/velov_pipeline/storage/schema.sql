@@ -53,3 +53,33 @@ CREATE TABLE IF NOT EXISTS collection_runs (
     stations_rejected       INTEGER,
     error_message           VARCHAR
 );
+
+-- Météo horaire Open-Meteo (licence CC BY 4.0, https://open-meteo.com/).
+-- Une ligne par heure (time_utc = début de l'heure). Les heures récentes sont
+-- réécrites à chaque mise à jour : une prévision devient une valeur plus fiable.
+-- Pour les heures passées, ce sont des sorties de modèle, pas des mesures.
+CREATE TABLE IF NOT EXISTS weather_hourly (
+    time_utc            TIMESTAMP PRIMARY KEY,
+    temperature_2m      DOUBLE,     -- °C
+    precipitation       DOUBLE,     -- mm sur l'heure
+    wind_speed_10m      DOUBLE,     -- km/h
+    weather_code        INTEGER,    -- code WMO
+    cloud_cover         DOUBLE,     -- %
+    grid_lat            DOUBLE NOT NULL,
+    grid_lon            DOUBLE NOT NULL,
+    fetched_at_utc      TIMESTAMP NOT NULL
+);
+
+-- Relevés enrichis de la météo de l'heure correspondante.
+-- LEFT JOIN : un relevé reste visible même si la météo de cette heure manque.
+CREATE OR REPLACE VIEW v_status_weather AS
+SELECT
+    s.*,
+    w.temperature_2m,
+    w.precipitation,
+    w.wind_speed_10m,
+    w.weather_code,
+    w.cloud_cover
+FROM station_status AS s
+LEFT JOIN weather_hourly AS w
+    ON w.time_utc = date_trunc('hour', s.feed_last_updated_utc);
