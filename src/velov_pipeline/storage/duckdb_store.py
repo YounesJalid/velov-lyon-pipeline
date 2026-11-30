@@ -58,8 +58,10 @@ class DuckDBStore:
         self.close()
 
     def create_schema(self) -> None:
-        sql = files("velov_pipeline.storage").joinpath("schema.sql").read_text(encoding="utf-8")
-        self.conn.execute(sql)
+        """Crée les tables (schema.sql) puis les vues analytiques (transforms.sql)."""
+        package = files("velov_pipeline.storage")
+        for name in ("schema.sql", "transforms.sql"):
+            self.conn.execute(package.joinpath(name).read_text(encoding="utf-8"))
 
     # -- écritures
     def upsert_stations(self, snapshot: FeedSnapshot[StationInformation]) -> int:

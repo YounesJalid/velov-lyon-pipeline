@@ -48,7 +48,7 @@ Limite importante : pour les heures passées, cet endpoint renvoie des **sorties
 | Planification : migration vers une VM cloud | prévu |
 | CI GitHub Actions (pytest + ruff) | fait |
 | Météo Open-Meteo | fait |
-| Transformations SQL | prévu |
+| Transformations SQL | fait |
 | Notebook d'exploration | prévu |
 | Dashboard Streamlit | prévu |
 | Prévision | prévu (après 4 à 6 semaines de données) |
@@ -66,6 +66,29 @@ Base DuckDB locale (`data/velov.duckdb`), schéma dans [`schema.sql`](src/velov_
 | `v_status_weather` (vue) | relevés + météo de l'heure correspondante (`LEFT JOIN`, météo `NULL` si absente) | |
 
 Choix de la clé de `station_status` : `last_reported` n'est **pas** utilisé comme clé, car une vérification sur le flux réel (2026-11-29) a montré que les compteurs d'une station peuvent changer sans que `last_reported` ne change (36 stations sur 467 en ~2 minutes).
+
+## Indicateurs (vues SQL)
+
+Définies dans [`transforms.sql`](src/velov_pipeline/storage/transforms.sql), recréées à chaque ouverture de la base, testées sur des relevés synthétiques ([`test_transforms.py`](tests/test_transforms.py)).
+
+| Vue | Contenu |
+|---|---|
+| `v_station_fill` | un relevé par ligne : taux de remplissage, état (`vide`, `pleine`, `normal`, `hors_service`), heure locale, jour ISO, `semaine`/`weekend` |
+| `v_hourly_profile` | par station × type de jour × heure locale : remplissage moyen, part du temps vide, part du temps pleine |
+| `v_empty_full_episodes` | un épisode vide ou plein par ligne : début, fin, durée, nombre de relevés, épisode en cours ou non |
+| `v_station_ranking` | par station : part du temps vide/pleine, heure la plus critique, nombre d'épisodes |
+
+Définitions retenues et pourquoi :
+
+| Notion | Définition | Raison |
+|---|---|---|
+| Taux de remplissage | vélos / (vélos + places libres) | Mesure ce que voit l'usager à l'instant t. La capacité déclarée ne correspond pas à vélos + places + matériel hors service pour ~14 % des stations (constaté le 2026-11-30) ; ce dénominateur reste toujours entre 0 et 1. `NULL` si toutes les bornes sont hors service. |
+| En service | `is_installed` et `is_renting` et `is_returning` | Une station fermée n'est ni « vide » ni « pleine » pour l'usager ; elle est exclue des moyennes. |
+| Vide / pleine | 0 vélo / 0 place libre, station en service | Définition stricte et standard, facile à comparer. Les compteurs bruts restent disponibles pour tester un seuil plus large (≤ 1). |
+| Épisode | relevés consécutifs dans le même état, durée ≥ 15 min (≈ 3 relevés) | Filtre les passages très brefs. Un trou de collecte de plus de 15 min coupe l'épisode : on ne suppose rien sur ce qui n'a pas été observé. |
+| Heure locale | conversion UTC → Europe/Paris | Les usages suivent l'heure locale ; la conversion gère l'heure d'été. |
+
+Limites : les profils horaires ne sont représentatifs qu'après plusieurs semaines de collecte ; les trous de collecte (PC éteint) réduisent le nombre de relevés par heure (colonne `n_snapshots`).
 
 ## Utilisation
 
