@@ -2,11 +2,13 @@
 
 import logging
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from velov_pipeline.gbfs.collector import GbfsCollector
 from velov_pipeline.gbfs.http import GbfsHttpError
 from velov_pipeline.storage import DuckDBStore, RunRecord
+from velov_pipeline.storage.duckdb_store import to_naive_utc
+from velov_pipeline.weather.client import WeatherClient
 
 logger = logging.getLogger(__name__)
 
@@ -67,3 +69,32 @@ def run_collection(
         result.stations_rejected,
     )
     return result
+
+
+def update_weather_if_due(
+    weather: WeatherClient,
+    store: DuckDBStore,
+    *,
+    refresh_every: timedelta,
+    now: datetime | None = None,
+    past_days: int | None = None,
+) -> int | None:
+    """Met à jour la météo si la dernière mise à jour date de plus de ``refresh_every``.
+
+    Renvoie le nombre d'heures écrites, ou None si rien n'était à faire ou si
+    l'appel a échoué. Un échec météo est journalisé mais ne remonte pas : il ne
+    doit jamais empêcher l'enregistrement des relevés de vélos.
+    """
+    now = now or datetime.now(UTC)
+    last = store.last_weather_fetch()
+    if last is not None and to_naive_utc(now) - last < refresh_every:
+        return None
+    try:
+        written = store.upsert_weather(weather.fetch(past_days=past_days), fetched_at=now)
+    except (GbfsHttpError, ValueError) as exc:
+        logger.warning(
+            "Mise à jour météo échouée (les relevés vélos ne sont pas affectés) : %s", exc
+        )
+        return None
+    logger.info("Météo mise à jour : %d heures écrites", written)
+    return written

@@ -39,6 +39,14 @@ class Settings(BaseSettings):
     gbfs_url: HttpUrl = HttpUrl(DEFAULT_GBFS_URL)
     gbfs_language: str = "fr"
 
+    # --- Météo (Open-Meteo, gratuit sans clé pour un usage non commercial, CC BY 4.0)
+    weather_url: HttpUrl = HttpUrl("https://api.open-meteo.com/v1/forecast")
+    # Point unique au centre de Lyon (place Bellecour) : approximation pour toute la métropole.
+    weather_lat: float = Field(default=45.7578, ge=-90, le=90)
+    weather_lon: float = Field(default=4.8320, ge=-180, le=180)
+    weather_refresh_min: int = Field(default=60, ge=5)
+    weather_past_days: int = Field(default=2, ge=0, le=92)
+
     # --- Client HTTP
     user_agent: str = DEFAULT_USER_AGENT
     http_timeout_s: float = Field(default=20.0, gt=0)

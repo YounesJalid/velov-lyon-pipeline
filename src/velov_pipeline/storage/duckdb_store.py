@@ -14,6 +14,7 @@ import duckdb
 
 from velov_pipeline.gbfs.collector import FeedSnapshot
 from velov_pipeline.gbfs.models import StationInformation, StationStatus
+from velov_pipeline.weather.client import WeatherResponse
 
 
 def to_naive_utc(value: datetime) -> datetime:
@@ -143,9 +144,50 @@ class DuckDBStore:
             ],
         )
 
+    def upsert_weather(self, response: WeatherResponse, fetched_at: datetime) -> int:
+        """Insère ou remplace les heures reçues. Renvoie le nombre d'heures écrites."""
+        fetched = to_naive_utc(fetched_at)
+        rows = [
+            (
+                to_naive_utc(h.time),
+                h.temperature_2m,
+                h.precipitation,
+                h.wind_speed_10m,
+                h.weather_code,
+                h.cloud_cover,
+                response.latitude,
+                response.longitude,
+                fetched,
+            )
+            for h in response.hours()
+        ]
+        if not rows:
+            return 0
+        with self._transaction():
+            self.conn.executemany(
+                """
+                INSERT INTO weather_hourly VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                ON CONFLICT (time_utc) DO UPDATE SET
+                    temperature_2m = excluded.temperature_2m,
+                    precipitation = excluded.precipitation,
+                    wind_speed_10m = excluded.wind_speed_10m,
+                    weather_code = excluded.weather_code,
+                    cloud_cover = excluded.cloud_cover,
+                    grid_lat = excluded.grid_lat,
+                    grid_lon = excluded.grid_lon,
+                    fetched_at_utc = excluded.fetched_at_utc
+                """,
+                rows,
+            )
+        return len(rows)
+
+    def last_weather_fetch(self) -> datetime | None:
+        """Date (UTC, sans fuseau) de la dernière mise à jour météo, ou None."""
+        return self.conn.execute("SELECT max(fetched_at_utc) FROM weather_hourly").fetchone()[0]
+
     # -- lectures utilitaires
     def count(self, table: str) -> int:
-        if table not in {"stations", "station_status", "collection_runs"}:
+        if table not in {"stations", "station_status", "collection_runs", "weather_hourly"}:
             raise ValueError(f"table inconnue : {table}")  # évite toute injection SQL
         return self.conn.execute(f"SELECT count(*) FROM {table}").fetchone()[0]
 
