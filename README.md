@@ -50,7 +50,7 @@ Limite importante : pour les heures passées, cet endpoint renvoie des **sorties
 | Météo Open-Meteo | fait |
 | Transformations SQL | fait |
 | Notebook d'exploration | première analyse faite sur 29 relevés (conclusions provisoires, à réécrire avec plus de données) |
-| Dashboard Streamlit | prévu |
+| Dashboard Streamlit | fait (première version) |
 | Prévision | prévu (après 4 à 6 semaines de données) |
 
 ## Modèle de données
@@ -162,6 +162,24 @@ Ne jamais laisser les deux collecteurs actifs en même temps : on obtiendrait de
 Limites connues de l'option Windows : pas de collecte quand le PC est éteint, en veille ou sans session ouverte. `velov-check` liste les trous de collecte. Une migration vers une machine cloud est prévue.
 
 Codes de sortie de `velov-collect` : `0` succès, `1` échec de collecte (réseau, flux invalide ; enregistré dans `collection_runs`), `2` erreur de base de données. Les logs sont écrits dans `logs/collector.log` (heure locale de la machine).
+
+## Dashboard
+
+Application Streamlit en lecture seule sur la copie d'analyse (`data/analysis.duckdb`) :
+
+```powershell
+python -m pip install -e ".[dashboard]"
+velov-dashboard            # http://localhost:8501
+```
+
+| Onglet | Contenu |
+|---|---|
+| Carte | état de chaque station au dernier relevé (vide, pleine, normal, hors service) |
+| Heures critiques | part des stations vides et pleines par heure, semaine ou week-end |
+| Une station | profil horaire de remplissage et épisodes observés en entier |
+| Classement | stations les plus souvent vides ou pleines, heure la plus critique |
+
+Le bouton « Rafraîchir les données » recopie la base de production (lecture seule une fraction de seconde). Les stations fermées, figées ou ateliers sont exclues, avec les mêmes critères que le notebook. Par défaut, `velov-dashboard` n'est accessible que depuis ce PC (`localhost`) et n'envoie aucune statistique d'usage à Streamlit.
 
 ## Exploration (notebook)
 
