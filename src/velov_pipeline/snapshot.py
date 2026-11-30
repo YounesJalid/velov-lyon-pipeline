@@ -16,6 +16,7 @@ from pathlib import Path
 import duckdb
 
 from velov_pipeline.config import get_settings
+from velov_pipeline.storage import DuckDBStore
 
 
 def _sql_path(path: Path) -> str:
@@ -52,6 +53,11 @@ def make_snapshot(
             if attempt == attempts - 1:
                 raise
             time.sleep(delay_s)
+
+    # Les vues copiées sont celles de la version déployée : on réapplique le schéma
+    # et les vues du code actuel, pour analyser avec les définitions en cours.
+    with DuckDBStore(tmp):
+        pass
 
     # Remplacement en une étape : jamais de copie à moitié écrite à la place de dest.
     tmp.replace(dest)
