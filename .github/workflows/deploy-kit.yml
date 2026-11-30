@@ -1,0 +1,48 @@
+# Vérifie le kit de déploiement Linux sur une vraie machine Ubuntu.
+# Ne tourne que si le kit change (il fait une vraie collecte : appels réseau
+# vers le flux Vélo'v et Open-Meteo, donc pas à chaque push).
+name: Deploy kit
+
+on:
+  push:
+    paths: ["deploy/linux/**", ".github/workflows/deploy-kit.yml"]
+  pull_request:
+    paths: ["deploy/linux/**", ".github/workflows/deploy-kit.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  linux-install:
+    name: Install on Ubuntu
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: Shellcheck
+        run: shellcheck deploy/linux/install.sh
+
+      - name: Validate systemd units
+        run: |
+          mkdir -p /tmp/units
+          for unit in velov-collector.service velov-collector.timer; do
+            sed "s|@APP_DIR@|/opt/velov|g" "deploy/linux/$unit" > "/tmp/units/$unit"
+          done
+          # Le binaire n'existe pas encore : seule la syntaxe des unités est vérifiée.
+          mkdir -p /opt/velov/.venv/bin 2>/dev/null || sudo mkdir -p /opt/velov/.venv/bin
+          sudo touch /opt/velov/.venv/bin/velov-collect && sudo chmod +x /opt/velov/.venv/bin/velov-collect
+          systemd-analyze verify /tmp/units/velov-collector.service /tmp/units/velov-collector.timer
+
+      - name: Run install.sh (clone of this commit, real collection, no systemd)
+        run: |
+          git branch --force ci-deploy-test HEAD
+          REPO_URL="file://$GITHUB_WORKSPACE" BRANCH=ci-deploy-test \
+          APP_DIR="$RUNNER_TEMP/velov" SKIP_SYSTEMD=1 bash deploy/linux/install.sh
+          # Relancer doit être sans effet de bord (mise à jour en avance rapide).
+          REPO_URL="file://$GITHUB_WORKSPACE" BRANCH=ci-deploy-test \
+          APP_DIR="$RUNNER_TEMP/velov" SKIP_SYSTEMD=1 bash deploy/linux/install.sh
+          cd "$RUNNER_TEMP/velov" && .venv/bin/velov-check --hours 1
