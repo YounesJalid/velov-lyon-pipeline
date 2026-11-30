@@ -23,11 +23,18 @@ dev = [
     "pytest>=8.0",
     "ruff>=0.6",
 ]
+# Exploration (notebook) : pip install -e ".[notebook]"
+notebook = [
+    "jupyterlab>=4.2",
+    "matplotlib>=3.9",
+    "pandas>=2.2",
+]
 
 [project.scripts]
 velov-collect = "velov_pipeline.cli:main"
 velov-check = "velov_pipeline.check_cli:main"
 velov-weather = "velov_pipeline.weather_cli:main"
+velov-snapshot = "velov_pipeline.snapshot:main"
 
 [project.urls]
 Repository = "https://github.com/YounesJalid/velov-lyon-pipeline"
