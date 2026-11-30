@@ -134,7 +134,32 @@ Pour lire les données collectées depuis le dossier de développement (notebook
 - ouvrir en lecture seule, interroger, puis fermer aussitôt (`with duckdb.connect(chemin, read_only=True) as con: ...`) ;
 - pour une longue session d'analyse, travailler sur une **copie** de la base.
 
-Limites connues de cette option : pas de collecte quand le PC est éteint, en veille ou sans session ouverte. `velov-check` liste les trous de collecte. Une migration vers une machine cloud est prévue.
+#### Réveil du PC
+
+Par défaut, la tâche peut réveiller le PC en veille pour collecter (`-NoWake` pour l'interdire). Windows ne l'accepte que si le mode d'alimentation autorise les minuteries de réveil, en général sur secteur mais pas sur batterie.
+
+### Planification (Linux, machine toujours allumée)
+
+Pour une collecte 24 h/24, sans dépendre du PC : une petite VM gratuite (ou un Raspberry Pi) avec le kit [`deploy/linux`](deploy/linux). Le minuteur systemd lance `velov-collect` toutes les 5 minutes, sans droits administrateur.
+
+```bash
+sudo apt install -y git python3 python3-venv     # si absents (Debian/Ubuntu)
+curl -fsSL https://raw.githubusercontent.com/YounesJalid/velov-lyon-pipeline/main/deploy/linux/install.sh | bash
+sudo loginctl enable-linger "$USER"              # garder le minuteur actif après déconnexion SSH
+systemctl --user list-timers velov-collector.timer
+```
+
+Le script est idempotent : le relancer met à jour le code (`git merge --ff-only`) et réinstalle le package. Il est testé à chaque modification par le workflow [`deploy-kit.yml`](.github/workflows/deploy-kit.yml) sur une machine Ubuntu.
+
+Migration depuis le PC (une seule fois, pour garder l'historique) :
+
+1. arrêter la tâche Windows : `scripts\uninstall_scheduled_task.ps1` (la base n'est pas supprimée) ;
+2. copier `velov-lyon-pipeline-deploy\data\velov.duckdb` vers `~/velov-lyon-pipeline/data/` sur la VM (`scp`) ;
+3. lancer `install.sh` sur la VM, puis vérifier avec `velov-check`.
+
+Ne jamais laisser les deux collecteurs actifs en même temps : on obtiendrait deux bases séparées.
+
+Limites connues de l'option Windows : pas de collecte quand le PC est éteint, en veille ou sans session ouverte. `velov-check` liste les trous de collecte. Une migration vers une machine cloud est prévue.
 
 Codes de sortie de `velov-collect` : `0` succès, `1` échec de collecte (réseau, flux invalide ; enregistré dans `collection_runs`), `2` erreur de base de données. Les logs sont écrits dans `logs/collector.log` (heure locale de la machine).
 
