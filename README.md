@@ -49,7 +49,7 @@ Limite importante : pour les heures passées, cet endpoint renvoie des **sorties
 | CI GitHub Actions (pytest + ruff) | fait |
 | Météo Open-Meteo | fait |
 | Transformations SQL | fait |
-| Notebook d'exploration | squelette prêt, analyse en cours |
+| Notebook d'exploration | première analyse faite sur 29 relevés (conclusions provisoires, à réécrire avec plus de données) |
 | Dashboard Streamlit | prévu |
 | Prévision | prévu (après 4 à 6 semaines de données) |
 
@@ -75,7 +75,7 @@ Définies dans [`transforms.sql`](src/velov_pipeline/storage/transforms.sql), re
 |---|---|
 | `v_station_fill` | un relevé par ligne : taux de remplissage, état (`vide`, `pleine`, `normal`, `hors_service`), heure locale, jour ISO, `semaine`/`weekend` |
 | `v_hourly_profile` | par station × type de jour × heure locale : remplissage moyen, part du temps vide, part du temps pleine |
-| `v_empty_full_episodes` | un épisode vide ou plein par ligne : début, fin, durée, nombre de relevés, épisode en cours ou non |
+| `v_empty_full_episodes` | un épisode vide ou plein par ligne : début, fin, durée, nombre de relevés, épisode en cours ou non, censure (`censored_start` / `censored_end` : épisode collé au début des données, à un trou ou à la fin, dont le début ou la durée réels sont inconnus) |
 | `v_station_ranking` | par station : part du temps vide/pleine, heure la plus critique, nombre d'épisodes |
 
 Définitions retenues et pourquoi :
