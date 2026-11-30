@@ -37,6 +37,18 @@ def test_snapshot_copies_tables_and_views(source, tmp_path):
     assert not dest.with_suffix(".tmp.duckdb").exists()
 
 
+def test_snapshot_uses_current_view_definitions(source, tmp_path):
+    # Simule une base de production avec une ancienne version d'une vue.
+    with duckdb.connect(str(source)) as conn:
+        conn.execute("CREATE OR REPLACE VIEW v_empty_full_episodes AS SELECT 1 AS old_column")
+    dest = tmp_path / "analysis.duckdb"
+    make_snapshot(source, dest)
+    with duckdb.connect(str(dest), read_only=True) as conn:
+        columns = {r[0] for r in conn.execute("DESCRIBE v_empty_full_episodes").fetchall()}
+    assert {"censored_start", "censored_end"} <= columns
+    assert "old_column" not in columns
+
+
 def test_snapshot_replaces_previous_copy(source, tmp_path):
     dest = tmp_path / "analysis.duckdb"
     make_snapshot(source, dest)

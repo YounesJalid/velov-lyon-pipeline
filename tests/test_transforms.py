@@ -124,6 +124,22 @@ def test_ongoing_episode_and_full_type(store):
     assert rows == [("pleine", 15, True)]
 
 
+def test_censoring_flags(store):
+    # A : normal, vide x3, normal -> épisode observé en entier.
+    add_series(store, "A", T0, [3, 0, 0, 0, 3])
+    # B : vide dès le 1er relevé (début inconnu), puis trou après 4 relevés vides
+    #     (fin inconnue), puis reprise.
+    add_series(store, "B", T0, [0, 0, 0, 0])
+    add_series(store, "B", T0 + 3 * STEP + timedelta(hours=2), [5])
+
+    rows = q(
+        store,
+        "SELECT station_id, censored_start, censored_end, is_ongoing "
+        "FROM v_empty_full_episodes ORDER BY station_id",
+    )
+    assert rows == [("A", False, False, False), ("B", True, True, False)]
+
+
 # ------------------------------------------------------------------ v_station_ranking
 
 
