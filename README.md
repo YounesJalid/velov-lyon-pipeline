@@ -24,6 +24,19 @@ Constituer mon propre historique de disponibilité des stations, l'analyser (tau
 
 La collecte prévue (toutes les 5 minutes) reste bien en dessous de la fréquence de mise à jour du flux.
 
+### Météo
+
+| Élément | Valeur | Vérifié |
+|---|---|---|
+| Source | [Open-Meteo](https://open-meteo.com/), endpoint `https://api.open-meteo.com/v1/forecast` (sans clé) | 2026-11-30 |
+| Conditions | gratuit pour un usage non commercial ; limites : 600 appels/min, 5 000/h, 10 000/jour | 2026-11-30 |
+| Licence | CC BY 4.0, attribution obligatoire : *Weather data by [Open-Meteo.com](https://open-meteo.com/)* | 2026-11-30 |
+| Point | un seul point au centre de Lyon (45.7578, 4.8320) ; le modèle renvoie le point de grille le plus proche (stocké dans `grid_lat`, `grid_lon`) | 2026-11-30 |
+| Variables | `temperature_2m` (°C), `precipitation` (mm/h), `wind_speed_10m` (km/h), `weather_code` (WMO), `cloud_cover` (%) | 2026-11-30 |
+| Fréquence | une mise à jour par heure au maximum, faite par la collecte planifiée (2 jours passés + 1 jour de prévision) | |
+
+Limite importante : pour les heures passées, cet endpoint renvoie des **sorties de modèle météo** (prévisions archivées), pas des mesures de station. Un seul point est utilisé pour toute la métropole.
+
 ## Architecture
 
 | Étape | État |
@@ -34,7 +47,7 @@ La collecte prévue (toutes les 5 minutes) reste bien en dessous de la fréquenc
 | Planification : Planificateur de tâches Windows | fait |
 | Planification : migration vers une VM cloud | prévu |
 | CI GitHub Actions (pytest + ruff) | fait |
-| Météo Open-Meteo | prévu |
+| Météo Open-Meteo | fait |
 | Transformations SQL | prévu |
 | Notebook d'exploration | prévu |
 | Dashboard Streamlit | prévu |
@@ -49,6 +62,8 @@ Base DuckDB locale (`data/velov.duckdb`), schéma dans [`schema.sql`](src/velov_
 | `stations` | caractéristiques des stations (nom, position, capacité), mises à jour en place | `station_id` |
 | `station_status` | un relevé par station et par version du flux | `(station_id, feed_last_updated_utc)` |
 | `collection_runs` | journal de chaque exécution du collecteur (succès ou erreur) | `run_id` |
+| `weather_hourly` | météo horaire Open-Meteo, heures récentes réécrites à chaque mise à jour | `time_utc` |
+| `v_status_weather` (vue) | relevés + météo de l'heure correspondante (`LEFT JOIN`, météo `NULL` si absente) | |
 
 Choix de la clé de `station_status` : `last_reported` n'est **pas** utilisé comme clé, car une vérification sur le flux réel (2026-11-29) a montré que les compteurs d'une station peuvent changer sans que `last_reported` ne change (36 stations sur 467 en ~2 minutes).
 
@@ -57,6 +72,7 @@ Choix de la clé de `station_status` : `last_reported` n'est **pas** utilisé co
 ```powershell
 velov-collect            # collecte un relevé et l'enregistre dans la base
 velov-collect --dry-run  # collecte et affiche un résumé, sans écrire
+velov-weather --past-days 7   # rattrapage manuel de la météo (92 jours maximum)
 ```
 
 ### Planification (Windows)
