@@ -9,7 +9,9 @@
 --   * Pleine : station en service avec 0 place libre.
 --   * Épisode vide/plein : relevés consécutifs dans le même état, durée >= 15 min.
 --     Un trou de collecte de plus de 15 min coupe l'épisode (on ne suppose rien
---     sur ce qu'on n'a pas observé).
+--     sur ce qu'on n'a pas observé). Les épisodes collés à un trou ou aux bords
+--     des données sont marqués censurés (censored_start / censored_end) : leur
+--     heure de début ou leur durée réelles sont inconnues.
 --   * Heure locale : Europe/Paris (gère automatiquement l'heure d'été/hiver).
 
 -- 1. Un relevé = une ligne, avec remplissage, état et repères temporels locaux.
@@ -88,7 +90,13 @@ flagged AS (
             WHEN next_at IS NOT NULL AND next_at - observed_at_utc <= INTERVAL 15 MINUTE
             THEN next_at
             ELSE observed_at_utc
-        END AS end_candidate
+        END AS end_candidate,
+        -- Pas de relevé juste avant (début des données ou trou) : on ne sait pas
+        -- depuis quand l'état durait.
+        (prev_at IS NULL OR observed_at_utc - prev_at > INTERVAL 15 MINUTE) AS after_gap,
+        -- Pas de relevé juste après (fin des données ou trou) : on ne sait pas
+        -- combien de temps l'état a encore duré.
+        (next_at IS NULL OR next_at - observed_at_utc > INTERVAL 15 MINUTE) AS before_gap
     FROM ordered
 ),
 islands AS (
@@ -109,6 +117,10 @@ episodes AS (
         -- (Pas de arg_max ici : il ignore les NULL et fausserait is_ongoing.)
         max(end_candidate) AS end_utc,
         bool_or(next_at IS NULL) AS is_ongoing,  -- dernier relevé connu de la station
+        -- Censure : l'épisode a pu commencer avant / finir après ce qu'on a observé.
+        -- (arg_min / arg_max sont sûrs ici : ces colonnes ne sont jamais NULL.)
+        arg_min(after_gap, observed_at_utc) AS censored_start,
+        arg_max(before_gap, observed_at_utc) AS censored_end,
         count(*) AS n_snapshots
     FROM islands
     WHERE state IN ('vide', 'pleine')
@@ -121,7 +133,9 @@ SELECT
     end_utc,
     date_diff('minute', start_utc, end_utc) AS duration_min,
     n_snapshots,
-    is_ongoing
+    is_ongoing,
+    censored_start,
+    censored_end
 FROM episodes
 WHERE end_utc - start_utc >= INTERVAL 15 MINUTE;
 
