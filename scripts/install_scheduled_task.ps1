@@ -7,20 +7,25 @@
     The task runs "pythonw.exe -m velov_pipeline.cli" from the project virtual
     environment: no console window, logs go to logs\collector.log.
 
+    By default the task may wake the PC from sleep to run ("wake to run").
+    Windows only honours this when wake timers are allowed by the power plan
+    (usually on AC power, not on battery). Use -NoWake to disable it.
+
     Limits (by design, no password stored):
     - runs only while you are logged in to Windows;
-    - does not run while the PC is off or asleep (missed runs are skipped,
-      the next one starts at the next interval).
+    - does not run while the PC is off, or asleep when wake timers are not
+      allowed (missed runs are skipped, the next one starts at the next interval).
 
 .EXAMPLE
     .\scripts\install_scheduled_task.ps1
-    .\scripts\install_scheduled_task.ps1 -IntervalMinutes 10
+    .\scripts\install_scheduled_task.ps1 -IntervalMinutes 10 -NoWake
 #>
 [CmdletBinding(SupportsShouldProcess = $true)]
 param(
     [ValidateRange(1, 60)]
     [int]$IntervalMinutes = 5,
-    [string]$TaskName = "VelovCollector"
+    [string]$TaskName = "VelovCollector",
+    [switch]$NoWake
 )
 
 $ErrorActionPreference = "Stop"
@@ -48,6 +53,7 @@ $Settings = New-ScheduledTaskSettingsSet `
     -StartWhenAvailable `
     -MultipleInstances IgnoreNew `
     -ExecutionTimeLimit (New-TimeSpan -Minutes 4)
+$Settings.WakeToRun = -not $NoWake
 
 $Principal = New-ScheduledTaskPrincipal `
     -UserId ([System.Security.Principal.WindowsIdentity]::GetCurrent().Name) `
@@ -69,6 +75,7 @@ if ($PSCmdlet.ShouldProcess($TaskName, "Register scheduled task")) {
 
     $task = Get-ScheduledTask -TaskName $TaskName
     $info = Get-ScheduledTaskInfo -TaskName $TaskName
-    Write-Host "Task '$TaskName' registered: state=$($task.State), next run=$($info.NextRunTime)"
+    Write-Host ("Task '$TaskName' registered: state=$($task.State), " +
+        "next run=$($info.NextRunTime), wake to run=$($task.Settings.WakeToRun)")
     Write-Host "Check with: .venv\Scripts\velov-check.exe"
 }

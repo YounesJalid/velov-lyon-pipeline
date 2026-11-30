@@ -7,3 +7,8 @@
 *.jpg binary
 *.duckdb binary
 *.parquet binary
+
+# Linux deployment files: always LF
+*.sh text eol=lf
+*.service text eol=lf
+*.timer text eol=lf

@@ -1,0 +1,12 @@
+[Unit]
+Description=Velov Lyon - collecte d'un releve GBFS (et meteo horaire)
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=@APP_DIR@
+ExecStart=@APP_DIR@/.venv/bin/velov-collect
+# Une collecte bloquee est arretee avant la suivante.
+TimeoutStartSec=240
+Nice=10

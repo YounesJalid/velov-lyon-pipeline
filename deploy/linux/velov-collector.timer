@@ -1,0 +1,11 @@
+[Unit]
+Description=Velov Lyon - collecte toutes les 5 minutes
+
+[Timer]
+# A 0, 5, 10... minutes de chaque heure.
+OnCalendar=*:0/5
+AccuracySec=10s
+Unit=velov-collector.service
+
+[Install]
+WantedBy=timers.target
