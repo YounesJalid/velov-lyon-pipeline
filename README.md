@@ -251,6 +251,8 @@ velov-snapshot                      # copie la base source (miroir VM ou déploi
 python -m jupyter lab               # lancer Jupyter avec le Python du venv
 ```
 
+Le notebook [`02_resultats.ipynb`](notebooks/02_resultats.ipynb) régénère les chiffres et les graphiques de la section Résultats (relevés par heure avec les trous de collecte, tableau MAE/RMSE de la prévision), avec les mêmes fonctions que `velov-results`. Paramètres en tête (`DB_PATH`, `GAP_MIN`, `WITH_MODEL`) ; aucune conclusion n'y est écrite d'avance. Il complète `01_exploration.ipynb` sans le remplacer.
+
 `velov-snapshot` ouvre la base source en lecture seule une fraction de seconde, copie tables et vues, et réessaie si le collecteur est en train d'écrire. Chemins configurables : `VELOV_ANALYSIS_SOURCE_DB`, `VELOV_ANALYSIS_DB_PATH`.
 
 ## Prévision (baselines)
