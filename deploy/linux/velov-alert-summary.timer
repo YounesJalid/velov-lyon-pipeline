@@ -1,0 +1,10 @@
+[Unit]
+Description=Velov Lyon - resume quotidien a 7 h (heure de Paris)
+
+[Timer]
+OnCalendar=*-*-* 07:03:00 Europe/Paris
+Persistent=true
+Unit=velov-alert-summary.service
+
+[Install]
+WantedBy=timers.target

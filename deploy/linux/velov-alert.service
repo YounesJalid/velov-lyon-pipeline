@@ -1,0 +1,13 @@
+[Unit]
+Description=Velov Lyon - alerte si la collecte s'arrete ou reprend
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=@APP_DIR@
+# Code 1 = collecte en panne (deja signalee) : pas une erreur du service.
+ExecStart=@APP_DIR@/.venv/bin/velov-alert
+SuccessExitStatus=1
+TimeoutStartSec=120
+Nice=10
