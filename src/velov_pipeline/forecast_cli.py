@@ -20,21 +20,11 @@ from velov_pipeline.forecast import (
     DEFAULT_HORIZON_MIN,
     DEFAULT_SLOT_MIN,
     DEFAULT_TEST_SHARE,
-    INSTALL_HINT,
-    BaselineReport,
     ModelUnavailable,
     evaluate_baselines,
+    evaluate_with_model,
     format_baseline_report,
 )
-
-
-def _evaluate_model(conn, horizon_min, slot_min, test_share) -> BaselineReport:
-    """Import à l'appel : numpy et scikit-learn ne sont requis qu'avec ``--model``."""
-    try:
-        from velov_pipeline.forecast_model import evaluate_model
-    except ImportError as exc:
-        raise ModelUnavailable(INSTALL_HINT) from exc
-    return evaluate_model(conn, horizon_min, slot_min, test_share).report
 
 
 def _iso(value) -> str | None:
@@ -64,7 +54,7 @@ def main(argv: list[str] | None = None) -> int:
         return 2
     try:
         if args.model:
-            report = _evaluate_model(conn, args.horizon_min, args.slot_min, args.test_share)
+            report = evaluate_with_model(conn, args.horizon_min, args.slot_min, args.test_share)
         else:
             report = evaluate_baselines(conn, args.horizon_min, args.slot_min, args.test_share)
     except ModelUnavailable as exc:

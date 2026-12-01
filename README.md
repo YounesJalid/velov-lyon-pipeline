@@ -56,6 +56,7 @@ Limite importante : pour les heures passées, cet endpoint renvoie des **sorties
 | Dashboard Streamlit (5 onglets, source VM par défaut) | fait |
 | Prévision : jeu d'apprentissage et baselines (`velov-forecast`) | fait (démo technique, non concluante avant 4 semaines de données) |
 | Prévision : modèle gradient boosting (`velov-forecast --model`) | code fait ; évaluation prévue vers le 26/12/2026, après 4 semaines de données |
+| Chiffres de la section Résultats (`velov-results`) | fait (à relancer sur 4 semaines de données) |
 
 ## Modèle de données
 
@@ -306,7 +307,17 @@ logs/                 journaux du collecteur (ignorés par Git)
 
 ## Résultats
 
-Prévu : cette section sera rédigée à partir des résultats réellement obtenus.
+Prévu : cette section sera rédigée à partir des résultats réellement obtenus (vers le 26/12/2026, après 4 semaines de données).
+
+Les chiffres se régénèrent depuis la copie d'analyse, en lecture seule, avec `velov-results` :
+
+```powershell
+velov-snapshot
+velov-results --model                              # Markdown à l'écran
+velov-results --model --output data/resultats.md   # ou --json ; data/ est ignoré par Git
+```
+
+La sortie contient le volume de données (période, jours, relevés, stations), les trous de collecte mesurés sur les relevés réellement présents (seuil `--gap-min`, 15 min par défaut) et le tableau MAE/RMSE de la prévision (`--no-forecast` pour l'omettre). Elle ne dépend que des données : deux exécutions sur la même base donnent le même texte. Sous 28 jours de données, elle commence par « Démo technique, non concluante ». La commande n'écrit jamais dans le README : les chiffres sont relus puis recopiés à la main.
 
 ## Licence
 
