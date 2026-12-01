@@ -1,0 +1,11 @@
+[Unit]
+Description=Velov Lyon - verification de la collecte toutes les 10 minutes
+
+[Timer]
+# A 2, 12, 22... minutes : decale des collectes (0, 5, 10...) pour ne pas gener l'ecriture.
+OnCalendar=*:2/10
+AccuracySec=10s
+Unit=velov-alert.service
+
+[Install]
+WantedBy=timers.target

@@ -29,13 +29,15 @@ jobs:
       - name: Validate systemd units
         run: |
           mkdir -p /tmp/units
-          for unit in velov-collector.service velov-collector.timer; do
-            sed "s|@APP_DIR@|/opt/velov|g" "deploy/linux/$unit" > "/tmp/units/$unit"
+          for unit in deploy/linux/*.service deploy/linux/*.timer; do
+            sed "s|@APP_DIR@|/opt/velov|g" "$unit" > "/tmp/units/$(basename "$unit")"
           done
-          # Le binaire n'existe pas encore : seule la syntaxe des unités est vérifiée.
+          # Les binaires n'existent pas encore : seule la syntaxe des unités est vérifiée.
           mkdir -p /opt/velov/.venv/bin 2>/dev/null || sudo mkdir -p /opt/velov/.venv/bin
-          sudo touch /opt/velov/.venv/bin/velov-collect && sudo chmod +x /opt/velov/.venv/bin/velov-collect
-          systemd-analyze verify /tmp/units/velov-collector.service /tmp/units/velov-collector.timer
+          for bin in velov-collect velov-alert; do
+            sudo touch "/opt/velov/.venv/bin/$bin" && sudo chmod +x "/opt/velov/.venv/bin/$bin"
+          done
+          systemd-analyze verify /tmp/units/*
 
       - name: Run install.sh (clone of this commit, real collection, no systemd)
         run: |
@@ -46,3 +48,5 @@ jobs:
           REPO_URL="file://$GITHUB_WORKSPACE" BRANCH=ci-deploy-test \
           APP_DIR="$RUNNER_TEMP/velov" SKIP_SYSTEMD=1 bash deploy/linux/install.sh
           cd "$RUNNER_TEMP/velov" && .venv/bin/velov-check --hours 1
+          # Alerte en mode console : la collecte vient de réussir, donc aucun message.
+          .venv/bin/velov-alert --dry-run

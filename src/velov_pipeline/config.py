@@ -7,8 +7,9 @@ fichier ``.env`` à la racine du projet (voir ``.env.example``).
 
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
-from pydantic import Field, HttpUrl
+from pydantic import Field, HttpUrl, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from velov_pipeline import __version__
@@ -64,6 +65,15 @@ class Settings(BaseSettings):
         PROJECT_ROOT.parent / "velov-lyon-pipeline-deploy" / "data" / "velov.duckdb"
     )
     analysis_db_path: Path = PROJECT_ROOT / "data" / "analysis.duckdb"
+
+    # --- Alertes de collecte (velov-alert). Les secrets restent dans .env, jamais dans Git.
+    alert_channel: Literal["stdout", "discord", "telegram"] = "stdout"
+    alert_discord_webhook_url: SecretStr | None = None
+    alert_telegram_bot_token: SecretStr | None = None
+    alert_telegram_chat_id: str | None = None
+    alert_max_age_min: float = Field(default=15, gt=0)
+    alert_reminder_h: float = Field(default=6, gt=0)
+    alert_state_path: Path = PROJECT_ROOT / "data" / "alert_state.json"
 
 
 @lru_cache
