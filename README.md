@@ -22,7 +22,7 @@ Constituer mon propre historique de disponibilité des stations, l'analyser (tau
 | Licence | Licence Ouverte v2.0 (Etalab), d'après data.gouv.fr ; le flux renvoie aussi vers la [licence ouverte JCDecaux](https://developer.jcdecaux.com/files/Open-Licence-fr.pdf) | 2026-11-29 |
 | Fréquence de mise à jour | ~60 s (mesurée : `last_updated` de `station_status` change environ chaque minute) | 2026-11-29 |
 
-La collecte prévue (toutes les 5 minutes) reste bien en dessous de la fréquence de mise à jour du flux.
+La collecte (toutes les 5 minutes) reste bien en dessous de la fréquence de mise à jour du flux.
 
 ### Météo
 
@@ -45,12 +45,15 @@ Limite importante : pour les heures passées, cet endpoint renvoie des **sorties
 | Collecteur GBFS (validation, retries, logs) | fait |
 | Stockage DuckDB sans doublons | fait |
 | Planification : Planificateur de tâches Windows | fait |
-| Planification : migration vers une VM cloud | prévu |
+| Planification : kit VM Linux (minuteurs systemd, `deploy/linux`) | fait |
+| Rapatriement des données de la VM (`pull_vm_data.ps1`, `velov-snapshot`) | fait |
+| Alertes de collecte (`velov-alert`) | fait |
+| Contrôles de qualité des données (`velov-quality`) | fait |
 | CI GitHub Actions (pytest + ruff) | fait |
 | Météo Open-Meteo | fait |
 | Transformations SQL | fait |
 | Notebook d'exploration | première analyse faite sur 29 relevés (conclusions provisoires, à réécrire avec plus de données) |
-| Dashboard Streamlit | fait (première version) |
+| Dashboard Streamlit (5 onglets, source VM par défaut) | fait |
 | Prévision | prévu (après 4 à 6 semaines de données) |
 
 ## Modèle de données
@@ -202,7 +205,7 @@ Codes de sortie : `0` aucune erreur, `1` au moins une erreur (ou un avertissemen
 
 `velov-alert --dry-run` affiche les messages sans rien envoyer ni enregistrer. Codes de sortie : `0` collecte saine, `1` collecte en panne, `2` envoi impossible (nouvel essai au passage suivant). Les erreurs d'envoi n'affichent jamais l'URL du webhook ni le jeton.
 
-Limites connues de l'option Windows : pas de collecte quand le PC est éteint, en veille ou sans session ouverte. `velov-check` liste les trous de collecte. Une migration vers une machine cloud est prévue.
+Limites connues de l'option Windows : pas de collecte quand le PC est éteint, en veille ou sans session ouverte. `velov-check` liste les trous de collecte. Pour une collecte continue, utiliser le kit VM Linux décrit plus haut.
 
 Codes de sortie de `velov-collect` : `0` succès, `1` échec de collecte (réseau, flux invalide ; enregistré dans `collection_runs`), `2` erreur de base de données. Les logs sont écrits dans `logs/collector.log` (heure locale de la machine).
 
