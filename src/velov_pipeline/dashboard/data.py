@@ -11,6 +11,12 @@ from datetime import datetime
 import duckdb
 import pandas as pd
 
+from velov_pipeline.quality import QualityReport, run_checks
+
+# Une tranche météo n'est commentée qu'avec au moins ce nombre d'heures distinctes.
+MIN_WEATHER_HOURS = 3
+TEMP_STEP_C = 2
+
 # Mêmes critères que la section 1 du notebook, mais recalculés à chaque copie.
 EXCLUDED_STATIONS_SQL = """
     WITH etat AS (
@@ -145,6 +151,76 @@ class DashboardData:
             """,
             [self.excluded],
         )
+
+    # ------------------------------------------------------------ météo
+    def _weather_groups(self, group_sql: str, label_sql: str) -> pd.DataFrame:
+        """Remplissage des stations en service, regroupé selon la météo de l'heure.
+
+        ``n_hours`` (heures distinctes) mesure la taille réelle de l'échantillon :
+        les relevés d'une même heure ne sont pas indépendants.
+        """
+        df = self._df(
+            f"""
+            SELECT {group_sql} AS grp, {label_sql} AS label,
+                   avg(f.fill_rate) AS avg_fill_rate,
+                   avg(CASE WHEN f.state = 'vide' THEN 1.0 ELSE 0.0 END) AS share_empty,
+                   count(*) AS n_obs,
+                   count(DISTINCT date_trunc('hour', f.observed_at_utc)) AS n_hours
+            FROM v_station_fill AS f
+            JOIN weather_hourly AS w ON w.time_utc = date_trunc('hour', f.observed_at_utc)
+            WHERE f.in_service AND f.fill_rate IS NOT NULL
+              AND f.station_id NOT IN (SELECT unnest(?::VARCHAR[]))
+              AND {group_sql} IS NOT NULL
+            GROUP BY ALL
+            ORDER BY grp
+            """,
+            [self.excluded],
+        )
+        df["enough"] = df["n_hours"] >= MIN_WEATHER_HOURS
+        return df
+
+    def weather_by_temperature(self, step_c: int = TEMP_STEP_C) -> pd.DataFrame:
+        """Tranches de ``step_c`` °C (borne basse incluse)."""
+        low = f"(floor(w.temperature_2m / {int(step_c)}) * {int(step_c)})::INTEGER"
+        return self._weather_groups(low, f"{low} || ' à ' || ({low} + {int(step_c)}) || ' °C'")
+
+    def weather_by_rain(self) -> pd.DataFrame:
+        flag = "(w.precipitation > 0)"
+        return self._weather_groups(flag, f"CASE WHEN {flag} THEN 'Pluie' ELSE 'Sans pluie' END")
+
+    def weather_period(self) -> tuple[datetime | None, datetime | None, int]:
+        """Première et dernière heure couvertes par relevés ET météo, nombre d'heures."""
+        return self.conn.execute(
+            """
+            SELECT min(w.time_utc), max(w.time_utc), count(*)
+            FROM weather_hourly AS w
+            WHERE w.time_utc IN (SELECT DISTINCT date_trunc('hour', observed_at_utc)
+                                 FROM v_station_fill)
+            """
+        ).fetchone()
+
+    # ------------------------------------------------------------ santé de la collecte
+    def runs_per_day(self) -> pd.DataFrame:
+        """Collectes réussies et en échec par jour (UTC), sur la copie."""
+        return self._df(
+            """
+            SELECT started_at_utc::DATE AS day,
+                   count(*) FILTER (WHERE status = 'success') AS successes,
+                   count(*) FILTER (WHERE status = 'error') AS errors
+            FROM collection_runs
+            GROUP BY ALL
+            ORDER BY day
+            """
+        )
+
+    def quality(self) -> QualityReport | None:
+        """Contrôles de ``velov-quality`` évalués à la date de la dernière collecte de la copie.
+
+        On ne prend pas l'heure actuelle : une copie ancienne paraîtrait sinon
+        « périmée » alors que ses données étaient saines au moment de la copie.
+        """
+        ref = self.conn.execute("SELECT max(started_at_utc) FROM collection_runs").fetchone()[0]
+        return None if ref is None else run_checks(self.conn, ref)
 
     def complete_episodes(self, station_id: str | None = None) -> pd.DataFrame:
         """Épisodes observés en entier (non censurés), les plus récents d'abord."""
