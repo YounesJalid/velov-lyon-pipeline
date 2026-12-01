@@ -221,6 +221,9 @@ velov-dashboard            # http://localhost:8501
 | Heures critiques | part des stations vides et pleines par heure, semaine ou week-end |
 | Une station | profil horaire de remplissage et épisodes observés en entier |
 | Classement | stations les plus souvent vides ou pleines, heure la plus critique |
+| Météo & collecte | remplissage moyen par tranche de température et pluie / sans pluie ; collectes par jour et contrôles de `velov-quality` |
+
+L'onglet météo est **descriptif** : il ne neutralise ni l'heure de la journée ni le jour de la semaine, qui pèsent bien plus que la météo, et il ne repose encore que sur quelques heures observées. Une tranche n'est affichée qu'avec au moins 3 heures distinctes (les relevés d'une même heure ne sont pas indépendants). Aucune conclusion n'est tirée tant que l'historique est court.
 
 Le bouton « Rafraîchir les données » recopie la base de production (lecture seule une fraction de seconde).
 

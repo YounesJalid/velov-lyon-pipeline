@@ -13,7 +13,8 @@ import pydeck as pdk
 import streamlit as st
 
 from velov_pipeline.config import get_settings
-from velov_pipeline.dashboard.data import DashboardData
+from velov_pipeline.dashboard.data import MIN_WEATHER_HOURS, DashboardData
+from velov_pipeline.quality import LABELS
 from velov_pipeline.snapshot import make_snapshot
 
 STATE_COLORS = {  # RGB
@@ -51,6 +52,11 @@ def load(db_path: str, version: float) -> dict:
             "episodes": data.complete_episodes(),
             "profiles": {sid: data.hourly_profile(sid) for sid in data.stations()["station_id"]},
             "excluded": data.excluded,
+            "weather_temp": data.weather_by_temperature(),
+            "weather_rain": data.weather_by_rain(),
+            "weather_period": data.weather_period(),
+            "runs_per_day": data.runs_per_day(),
+            "quality": data.quality(),
         }
 
 
@@ -106,8 +112,8 @@ c2.metric("Vélos disponibles", o.bikes_available)
 c3.metric("Stations vides", o.n_empty, help="0 vélo, station en service")
 c4.metric("Stations pleines", o.n_full, help="0 place libre, station en service")
 
-tab_map, tab_hours, tab_station, tab_ranking = st.tabs(
-    ["Carte", "Heures critiques", "Une station", "Classement"]
+tab_map, tab_hours, tab_station, tab_ranking, tab_weather = st.tabs(
+    ["Carte", "Heures critiques", "Une station", "Classement", "Météo & collecte"]
 )
 
 # ------------------------------------------------------------------ carte
@@ -224,3 +230,101 @@ with tab_ranking:
         hide_index=True,
         column_config={"station_id": None},
     )
+
+# ------------------------------------------------------------------ météo & collecte
+with tab_weather:
+    start, end, n_hours = d["weather_period"]
+    st.subheader("Remplissage des stations selon la météo")
+    if start is None:
+        st.info("Pas encore de relevés couverts par la météo.")
+    else:
+        start_l = pd.Timestamp(start).tz_localize("UTC").tz_convert("Europe/Paris")
+        end_l = pd.Timestamp(end).tz_localize("UTC").tz_convert("Europe/Paris")
+        st.warning(
+            f"Lecture descriptive sur {n_hours} heures observées seulement "
+            f"(du {start_l:%d/%m %H:%M} au {end_l:%d/%m %H:%M}, heure de Paris). "
+            "Corrélation n'est pas causalité : l'heure de la journée et le jour de la semaine "
+            "pèsent bien plus que la météo, et ne sont pas neutralisés ici. "
+            f"Une tranche n'est affichée qu'avec au moins {MIN_WEATHER_HOURS} heures observées."
+        )
+        temp = d["weather_temp"]
+        shown = temp[temp["enough"]]
+        if shown.empty:
+            st.info("Aucune tranche de température n'a encore assez d'heures observées.")
+        else:
+            chart = shown.set_index("label")[["avg_fill_rate", "share_empty"]] * 100
+            st.bar_chart(
+                chart.rename(
+                    columns={
+                        "avg_fill_rate": "Remplissage moyen (%)",
+                        "share_empty": "% de relevés vides",
+                    }
+                ),
+                x_label="Température (tranches de 2 °C)",
+                y_label="%",
+                stack=False,
+                color=["#2ca02c", "#d62728"],
+            )
+        hidden = temp[~temp["enough"]]
+        if not hidden.empty:
+            st.caption(
+                "Échantillon insuffisant, non affiché : "
+                + ", ".join(f"{r.label} ({r.n_hours} h)" for r in hidden.itertuples())
+            )
+
+        rain = d["weather_rain"]
+        if len(rain) == 2 and rain["enough"].all():
+            st.dataframe(
+                rain.assign(
+                    avg_fill_rate=(100 * rain["avg_fill_rate"]).round(1),
+                    share_empty=(100 * rain["share_empty"]).round(1),
+                )[["label", "avg_fill_rate", "share_empty", "n_hours"]].rename(
+                    columns={
+                        "label": "Météo",
+                        "avg_fill_rate": "Remplissage moyen (%)",
+                        "share_empty": "% de relevés vides",
+                        "n_hours": "Heures observées",
+                    }
+                ),
+                hide_index=True,
+            )
+        else:
+            rainy = rain.loc[rain["grp"].astype(bool), "n_hours"].sum() if not rain.empty else 0
+            st.caption(
+                f"Pluie / sans pluie : comparaison impossible pour l'instant "
+                f"({rainy} heure(s) de pluie observée(s))."
+            )
+        st.caption("Weather data by Open-Meteo.com (CC BY 4.0), point unique place Bellecour.")
+
+    st.subheader("Santé de la collecte")
+    runs = d["runs_per_day"]
+    if runs.empty:
+        st.info("Aucune collecte enregistrée dans la copie.")
+    else:
+        st.bar_chart(
+            runs.set_index("day")[["successes", "errors"]].rename(
+                columns={"successes": "Réussies", "errors": "En échec"}
+            ),
+            x_label="Jour (UTC)",
+            y_label="Collectes",
+            color=["#2ca02c", "#d62728"],
+        )
+        st.caption("Attendu : 288 collectes par jour complet (une toutes les 5 minutes).")
+    report = d["quality"]
+    if report is not None:
+        ref_l = pd.Timestamp(report.now).tz_localize("UTC").tz_convert("Europe/Paris")
+        st.write(
+            f"Contrôles de qualité sur les 24 h précédant la dernière collecte de la copie "
+            f"({ref_l:%d/%m %H:%M}, heure de Paris) :"
+        )
+        st.dataframe(
+            pd.DataFrame(
+                [
+                    {"Contrôle": c.name, "Résultat": LABELS[c.severity], "Détail": c.message}
+                    for c in report.checks
+                ]
+            ),
+            hide_index=True,
+        )
+        for line in report.info:
+            st.caption(line)
