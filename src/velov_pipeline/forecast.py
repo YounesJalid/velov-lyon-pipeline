@@ -38,6 +38,11 @@ DEFAULT_SLOT_MIN = 15
 DEFAULT_TEST_SHARE = 0.2
 # En dessous, les résultats sont une démonstration technique, pas une conclusion.
 MIN_CONCLUSIVE_DAYS = 28
+INSTALL_HINT = 'scikit-learn n\'est pas installé : pip install -e ".[ml]"'
+
+
+class ModelUnavailable(RuntimeError):
+    """Le modèle demande l'extra ``[ml]`` (scikit-learn), absent."""
 
 
 def _local(ts: str) -> str:
@@ -94,6 +99,36 @@ def dataset_cte(horizon_min: int = DEFAULT_HORIZON_MIN, slot_min: int = DEFAULT_
             ON w.time_utc = date_trunc('hour', o.seen_at_utc)
         WHERE o.in_service AND t.in_service
     )"""
+
+
+# Suite de ``dataset_cte`` (paramètre nommé ``$cutoff``) : découpage temporel, puis
+# moyennes calculées sur l'apprentissage seulement (baseline et variables du modèle).
+SPLIT_CTE = """
+    split AS (
+        SELECT *, target_utc <= $cutoff AS is_train, origin_utc > $cutoff AS is_test
+        FROM dataset
+    ),
+    station_hour AS (
+        SELECT station_id, target_is_weekend, target_hour_local, avg(bikes_target) AS m
+        FROM split WHERE is_train
+        GROUP BY ALL
+    ),
+    station AS (
+        SELECT station_id, avg(bikes_target) AS m
+        FROM split WHERE is_train
+        GROUP BY ALL
+    )"""
+
+
+def dataset_bounds(
+    conn: duckdb.DuckDBPyConnection, cte: str, params: dict
+) -> tuple[datetime | None, datetime | None, int]:
+    """Première et dernière origine du jeu, nombre de stations."""
+    return conn.execute(
+        f"WITH {cte} SELECT min(origin_utc), max(origin_utc), count(DISTINCT station_id) "
+        "FROM dataset",
+        params,
+    ).fetchone()
 
 
 def fetch_dataset(
@@ -157,11 +192,7 @@ def evaluate_baselines(
     """Construit le jeu, coupe dans le temps et évalue les deux baselines sur le test."""
     cte = dataset_cte(horizon_min, slot_min)
     params = {"excluded": excluded_station_ids(conn)}
-    first, last, n_stations = conn.execute(
-        f"WITH {cte} SELECT min(origin_utc), max(origin_utc), count(DISTINCT station_id) "
-        "FROM dataset",
-        params,
-    ).fetchone()
+    first, last, n_stations = dataset_bounds(conn, cte, params)
     empty = BaselineReport(horizon_min, slot_min, first, last, None, 0, 0, n_stations, None)
     if first is None or first == last:
         return empty
@@ -170,20 +201,7 @@ def evaluate_baselines(
     row = conn.execute(
         f"""
         WITH {cte},
-        split AS (
-            SELECT *, target_utc <= $cutoff AS is_train, origin_utc > $cutoff AS is_test
-            FROM dataset
-        ),
-        station_hour AS (
-            SELECT station_id, target_is_weekend, target_hour_local, avg(bikes_target) AS m
-            FROM split WHERE is_train
-            GROUP BY ALL
-        ),
-        station AS (
-            SELECT station_id, avg(bikes_target) AS m
-            FROM split WHERE is_train
-            GROUP BY ALL
-        ),
+        {SPLIT_CTE},
         test AS (
             SELECT
                 s.bikes_target,
@@ -242,7 +260,7 @@ def format_baseline_report(report: BaselineReport) -> str:
         f"Coupure : {report.cutoff_utc:%Y-%m-%d %H:%M} UTC "
         f"(apprentissage {report.n_train} lignes, test {report.n_test} lignes)",
         "",
-        f"{'Baseline':<26}{'MAE':>8}{'RMSE':>8}",
+        f"{'Méthode':<26}{'MAE':>8}{'RMSE':>8}",
     ]
     lines += [f"{s.name:<26}{_fmt(s.mae):>8}{_fmt(s.rmse):>8}" for s in report.scores]
     if report.profile_coverage is not None:

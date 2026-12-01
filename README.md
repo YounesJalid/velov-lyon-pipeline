@@ -55,7 +55,7 @@ Limite importante : pour les heures passées, cet endpoint renvoie des **sorties
 | Notebook d'exploration | première analyse faite sur 29 relevés (conclusions provisoires, à réécrire avec plus de données) |
 | Dashboard Streamlit (5 onglets, source VM par défaut) | fait |
 | Prévision : jeu d'apprentissage et baselines (`velov-forecast`) | fait (démo technique, non concluante avant 4 semaines de données) |
-| Prévision : modèle entraîné et évalué | prévu (vers le 26/12/2026, après 4 semaines de données) |
+| Prévision : modèle gradient boosting (`velov-forecast --model`) | code fait ; évaluation prévue vers le 26/12/2026, après 4 semaines de données |
 
 ## Modèle de données
 
@@ -259,13 +259,17 @@ Objectif : prévoir le nombre de vélos d'une station dans une heure. Avant tout
 ```powershell
 velov-snapshot          # rafraîchir la copie d'analyse
 velov-forecast          # ou --json ; --horizon-min, --slot-min, --test-share, --db
+python -m pip install -e ".[ml]"
+velov-forecast --model # ajoute le modèle au tableau
 ```
 
 - **Jeu d'apprentissage** : relevés regroupés par créneau de 15 min (dernier relevé du créneau). Cible : vélos disponibles dans le créneau situé 1 h plus tard. Si ce créneau n'a pas été collecté, la ligne est écartée (aucune interpolation). Station en service aux deux instants, mêmes exclusions que le dashboard. Variables : heure locale, jour de la semaine, vélos et places actuels, température et pluie de l'heure (sorties de modèle Open-Meteo).
 - **Découpage temporel sans fuite** : une coupure, placée à 80 % de la période, sépare l'apprentissage (cibles connues avant la coupure) du test (origines après la coupure). Rien d'observé après la coupure ne sert à l'apprentissage ; un test le vérifie.
 - **Baselines** : *persistance* (autant de vélos que maintenant) et *moyenne station x heure* (moyenne de la cible sur l'apprentissage par station, heure locale et semaine/week-end ; à défaut moyenne de la station, puis persistance). Métriques : MAE et RMSE en nombre de vélos.
 
-Codes de sortie : `0` évaluation faite, `1` pas assez de données, `2` base absente ou illisible. En dessous de 28 jours de données, la sortie l'indique : **démo technique, non concluante**. Une seule saison est couverte ; le modèle final sera évalué sur environ 4 semaines de données (choix fait pour finir plus tôt), sans saisonnalité annuelle.
+- **Modèle** (`--model`, extra `[ml]` : scikit-learn) : `HistGradientBoostingRegressor`, paramètres par défaut, graine fixe, sans réglage. Mêmes données, même coupure et mêmes métriques que les baselines. Variables : vélos et places actuels, heure de la cible (sinus/cosinus), jour, week-end, météo, et les deux moyennes ci-dessus calculées sur l'apprentissage. La station n'est pas une variable catégorielle (plus de 255 stations, limite du modèle) : les moyennes la remplacent. Limite : sur l'apprentissage, ces moyennes incluent la cible de la ligne, ce qui peut rendre le modèle trop confiant quand l'historique est court. Une variable vide sur toute la période d'apprentissage (météo absente) est ignorée.
+
+Codes de sortie : `0` évaluation faite, `1` pas assez de données, `2` base absente ou illisible (ou scikit-learn absent avec `--model`). En dessous de 28 jours de données, la sortie l'indique : **démo technique, non concluante**. Une seule saison est couverte ; le modèle final sera évalué sur environ 4 semaines de données (choix fait pour finir plus tôt), sans saisonnalité annuelle.
 
 ## Installation
 
