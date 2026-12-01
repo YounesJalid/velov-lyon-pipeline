@@ -146,25 +146,30 @@ def to_markdown(results: Results, gap_min: int = DEFAULT_GAP_MIN) -> str:
             for g in v.gaps
         ]
 
-    f = results.forecast
-    if f is not None:
-        lines += ["", f"### Prévision à +{f.horizon_min} min", ""]
-        if f.cutoff_utc is None or f.n_test == 0:
-            lines.append("Pas assez de données pour évaluer une prévision.")
-        else:
-            lines += [
-                f"Coupure {f.cutoff_utc:%Y-%m-%d %H:%M} UTC : apprentissage {f.n_train} lignes, "
-                f"test {f.n_test} lignes, {f.n_stations} stations.",
-                "",
-                "| Méthode | MAE (vélos) | RMSE (vélos) |",
-                "|---|---|---|",
-            ]
-            lines += [f"| {s.name} | {_fmt_num(s.mae)} | {_fmt_num(s.rmse)} |" for s in f.scores]
-            if f.profile_coverage is not None:
-                lines += [
-                    "",
-                    f"Moyenne station x heure disponible pour {f.profile_coverage:.0%} du test.",
-                ]
+    if results.forecast is not None:
+        lines += ["", forecast_markdown(results.forecast)]
+    return "\n".join(lines)
+
+
+def forecast_markdown(f: BaselineReport) -> str:
+    """Section « Prévision » : coupure, volumes et tableau MAE/RMSE."""
+    lines = [f"### Prévision à +{f.horizon_min} min", ""]
+    if f.cutoff_utc is None or f.n_test == 0:
+        lines.append("Pas assez de données pour évaluer une prévision.")
+        return "\n".join(lines)
+    lines += [
+        f"Coupure {f.cutoff_utc:%Y-%m-%d %H:%M} UTC : apprentissage {f.n_train} lignes, "
+        f"test {f.n_test} lignes, {f.n_stations} stations.",
+        "",
+        "| Méthode | MAE (vélos) | RMSE (vélos) |",
+        "|---|---|---|",
+    ]
+    lines += [f"| {s.name} | {_fmt_num(s.mae)} | {_fmt_num(s.rmse)} |" for s in f.scores]
+    if f.profile_coverage is not None:
+        lines += [
+            "",
+            f"Moyenne station x heure disponible pour {f.profile_coverage:.0%} du test.",
+        ]
     return "\n".join(lines)
 
 
