@@ -51,17 +51,21 @@ fi
 log "collecte d'essai"
 (cd "$APP_DIR" && .venv/bin/velov-collect)
 
-# 5. Minuteur systemd (utilisateur) : une collecte toutes les 5 minutes.
+# 5. Minuteurs systemd (utilisateur) : collecte toutes les 5 minutes, vérification
+#    (velov-alert) toutes les 10 minutes et résumé quotidien. Sans canal configuré
+#    dans $APP_DIR/.env, les alertes s'écrivent seulement dans le journal (journalctl).
 if [ "${SKIP_SYSTEMD:-0}" = "1" ]; then
-    log "SKIP_SYSTEMD=1 : minuteur non installé"
+    log "SKIP_SYSTEMD=1 : minuteurs non installés"
     exit 0
 fi
 mkdir -p "$UNIT_DIR"
-for unit in velov-collector.service velov-collector.timer; do
-    sed "s|@APP_DIR@|$APP_DIR|g" "$APP_DIR/deploy/linux/$unit" > "$UNIT_DIR/$unit"
+for unit in velov-collector velov-alert velov-alert-summary; do
+    for ext in service timer; do
+        sed "s|@APP_DIR@|$APP_DIR|g" "$APP_DIR/deploy/linux/$unit.$ext" > "$UNIT_DIR/$unit.$ext"
+    done
 done
 systemctl --user daemon-reload
-systemctl --user enable --now velov-collector.timer
+systemctl --user enable --now velov-collector.timer velov-alert.timer velov-alert-summary.timer
 
 # Sans « linger », les services utilisateur s'arrêtent à la déconnexion SSH.
 if ! loginctl show-user "$USER" --property=Linger 2>/dev/null | grep -q 'Linger=yes'; then
@@ -71,5 +75,5 @@ if ! loginctl show-user "$USER" --property=Linger 2>/dev/null | grep -q 'Linger=
 fi
 
 log "installé. Vérifier avec :"
-log "  systemctl --user list-timers velov-collector.timer"
-log "  cd $APP_DIR && .venv/bin/velov-check"
+log "  systemctl --user list-timers 'velov-*'"
+log "  cd $APP_DIR && .venv/bin/velov-check && .venv/bin/velov-alert --dry-run"

@@ -1,0 +1,12 @@
+[Unit]
+Description=Velov Lyon - resume quotidien de la collecte
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=@APP_DIR@
+ExecStart=@APP_DIR@/.venv/bin/velov-alert --summary
+SuccessExitStatus=1
+TimeoutStartSec=120
+Nice=10
