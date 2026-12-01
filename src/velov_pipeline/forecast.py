@@ -244,6 +244,21 @@ def evaluate_baselines(
     )
 
 
+def evaluate_with_model(
+    conn: duckdb.DuckDBPyConnection,
+    horizon_min: int = DEFAULT_HORIZON_MIN,
+    slot_min: int = DEFAULT_SLOT_MIN,
+    test_share: float = DEFAULT_TEST_SHARE,
+) -> BaselineReport:
+    """Baselines + modèle. Import à l'appel : numpy et scikit-learn (extra ``[ml]``)
+    ne sont requis que si on demande le modèle."""
+    try:
+        from velov_pipeline.forecast_model import evaluate_model
+    except ImportError as exc:
+        raise ModelUnavailable(INSTALL_HINT) from exc
+    return evaluate_model(conn, horizon_min, slot_min, test_share).report
+
+
 def _fmt(value: float | None) -> str:
     return "n/a" if value is None else f"{value:.2f}"
 
