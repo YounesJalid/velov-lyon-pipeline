@@ -31,7 +31,7 @@ def test_dashboard_renders_with_data(app_with_db):
     assert metrics["Stations suivies"] == "2"
     assert metrics["Vélos disponibles"] == "7"
     assert metrics["Stations vides"] == "0"
-    assert len(at.tabs) == 4
+    assert len(at.tabs) == 5
     assert any("2 stations exclues" in c.value for c in at.caption)
 
 
