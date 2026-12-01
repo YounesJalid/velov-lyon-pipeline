@@ -179,7 +179,16 @@ velov-dashboard            # http://localhost:8501
 | Une station | profil horaire de remplissage et épisodes observés en entier |
 | Classement | stations les plus souvent vides ou pleines, heure la plus critique |
 
-Le bouton « Rafraîchir les données » recopie la base de production (lecture seule une fraction de seconde). Les stations fermées, figées ou ateliers sont exclues, avec les mêmes critères que le notebook. Par défaut, `velov-dashboard` n'est accessible que depuis ce PC (`localhost`) et n'envoie aucune statistique d'usage à Streamlit.
+Le bouton « Rafraîchir les données » recopie la base de production (lecture seule une fraction de seconde).
+
+Si le collecteur tourne sur une VM Linux (voir `deploy/linux/install.sh`), `scripts\pull_vm_data.ps1` rapatrie ses données par SSH : copie cohérente faite sur la VM avec `velov-snapshot`, téléchargement vers `data\vm\velov.duckdb`, puis rafraîchissement de `data\analysis.duckdb`. La base de production de la VM n'est jamais modifiée.
+
+```powershell
+$env:VELOV_VM_HOST = "<adresse de la VM>"
+.\scripts\pull_vm_data.ps1 -KeyPath "$env:USERPROFILE\.ssh\<clé privée>"
+```
+
+Pour que le bouton du dashboard utilise cette copie, définir `VELOV_ANALYSIS_SOURCE_DB` (chemin absolu de `data\vm\velov.duckdb`) dans `.env`. Les stations fermées, figées ou ateliers sont exclues, avec les mêmes critères que le notebook. Par défaut, `velov-dashboard` n'est accessible que depuis ce PC (`localhost`) et n'envoie aucune statistique d'usage à Streamlit.
 
 ## Exploration (notebook)
 
