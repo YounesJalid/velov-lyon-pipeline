@@ -1,6 +1,9 @@
 """Point d'entrée ``velov-forecast`` : baselines de prévision à +1 h sur la copie d'analyse.
 
-Codes de sortie : 0 évaluation faite, 1 pas assez de données, 2 base absente ou illisible.
+``--model`` ajoute un modèle de gradient boosting (extra ``[ml]``, scikit-learn).
+
+Codes de sortie : 0 évaluation faite, 1 pas assez de données, 2 base absente ou illisible
+(ou scikit-learn absent avec ``--model``).
 La base est ouverte en lecture seule ; la copie d'analyse se rafraîchit avec ``velov-snapshot``.
 """
 
@@ -17,9 +20,21 @@ from velov_pipeline.forecast import (
     DEFAULT_HORIZON_MIN,
     DEFAULT_SLOT_MIN,
     DEFAULT_TEST_SHARE,
+    INSTALL_HINT,
+    BaselineReport,
+    ModelUnavailable,
     evaluate_baselines,
     format_baseline_report,
 )
+
+
+def _evaluate_model(conn, horizon_min, slot_min, test_share) -> BaselineReport:
+    """Import à l'appel : numpy et scikit-learn ne sont requis qu'avec ``--model``."""
+    try:
+        from velov_pipeline.forecast_model import evaluate_model
+    except ImportError as exc:
+        raise ModelUnavailable(INSTALL_HINT) from exc
+    return evaluate_model(conn, horizon_min, slot_min, test_share).report
 
 
 def _iso(value) -> str | None:
@@ -32,6 +47,9 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--horizon-min", type=int, default=DEFAULT_HORIZON_MIN)
     parser.add_argument("--slot-min", type=int, default=DEFAULT_SLOT_MIN)
     parser.add_argument("--test-share", type=float, default=DEFAULT_TEST_SHARE)
+    parser.add_argument(
+        "--model", action="store_true", help='ajouter le modèle (pip install -e ".[ml]")'
+    )
     parser.add_argument("--json", action="store_true", help="sortie JSON")
     args = parser.parse_args(argv)
 
@@ -45,7 +63,13 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Base illisible : {exc}")
         return 2
     try:
-        report = evaluate_baselines(conn, args.horizon_min, args.slot_min, args.test_share)
+        if args.model:
+            report = _evaluate_model(conn, args.horizon_min, args.slot_min, args.test_share)
+        else:
+            report = evaluate_baselines(conn, args.horizon_min, args.slot_min, args.test_share)
+    except ModelUnavailable as exc:
+        print(exc)
+        return 2
     except ValueError as exc:
         parser.error(str(exc))
     finally:

@@ -28,6 +28,10 @@ dev = [
 dashboard = [
     "streamlit>=1.40",
 ]
+# Prévision par modèle (velov-forecast --model) : pip install -e ".[ml]"
+ml = [
+    "scikit-learn>=1.5",
+]
 notebook = [
     "jupyterlab>=4.2",
     "matplotlib>=3.9",
