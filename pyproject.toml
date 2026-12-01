@@ -38,6 +38,7 @@ notebook = [
 velov-collect = "velov_pipeline.cli:main"
 velov-check = "velov_pipeline.check_cli:main"
 velov-alert = "velov_pipeline.alert_cli:main"
+velov-quality = "velov_pipeline.quality_cli:main"
 velov-weather = "velov_pipeline.weather_cli:main"
 velov-snapshot = "velov_pipeline.snapshot:main"
 velov-dashboard = "velov_pipeline.dashboard.launch:main"
