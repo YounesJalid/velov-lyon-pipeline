@@ -26,6 +26,7 @@ from velov_pipeline.alerts import (
 from velov_pipeline.check_cli import _connect_read_only
 from velov_pipeline.config import Settings, get_settings
 from velov_pipeline.monitoring import EXPECTED_INTERVAL, HealthReport, build_report
+from velov_pipeline.quality import format_summary_section, run_checks
 
 WINDOW = timedelta(hours=24)
 
@@ -49,6 +50,20 @@ def _report(settings: Settings, now: datetime) -> HealthReport:
         conn.close()
 
 
+def _quality_section(settings: Settings, now: datetime) -> str:
+    """Section « qualité » du résumé. Un échec ici ne doit jamais bloquer le résumé."""
+    if not settings.db_path.exists():
+        return "Qualité des données : contrôle indisponible (base introuvable)"
+    try:
+        conn = _connect_read_only(settings.db_path)
+        try:
+            return format_summary_section(run_checks(conn, now, window=WINDOW))
+        finally:
+            conn.close()
+    except Exception as exc:  # noqa: BLE001 - le résumé doit partir quoi qu'il arrive
+        return f"Qualité des données : contrôle indisponible ({type(exc).__name__})"
+
+
 def main(argv: list[str] | None = None, client: httpx.Client | None = None) -> int:
     parser = argparse.ArgumentParser(description="Alertes de collecte Vélo'v.")
     parser.add_argument("--summary", action="store_true", help="envoie le résumé quotidien")
@@ -66,7 +81,8 @@ def main(argv: list[str] | None = None, client: httpx.Client | None = None) -> i
     healthy_code = 0 if report.is_healthy(max_age) else 1
 
     if args.summary:
-        messages = [format_summary(report, max_age)]
+        quality = _quality_section(settings, now)
+        messages = [f"{format_summary(report, max_age)}\n\n{quality}"]
         new_state = None
     else:
         previous = load_state(settings.alert_state_path)
