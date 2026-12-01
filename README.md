@@ -2,9 +2,9 @@
 
 [![CI](https://github.com/YounesJalid/velov-lyon-pipeline/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/YounesJalid/velov-lyon-pipeline/actions/workflows/ci.yml)
 
-Pipeline de données temps réel sur les stations **Vélo'v** de la Métropole de Lyon : collecte automatique, stockage, analyse SQL, dashboard et (plus tard) prévision de disponibilité.
+Pipeline de données temps réel sur les stations **Vélo'v** de la Métropole de Lyon : collecte automatique, stockage, analyse SQL, dashboard et prévision de disponibilité à une heure.
 
-> **État du projet : en cours de construction.** Les sections marquées « prévu » ne sont pas encore réalisées.
+> **État du projet (01/12/2026)** : collecte, stockage, analyse SQL, dashboard, alertes, contrôles de qualité et code de prévision sont faits et testés. L'évaluation de la prévision attend 4 semaines de données (vers le 26/12/2026). Les éléments marqués « prévu » ne sont pas encore réalisés.
 
 ## Objectif
 
@@ -284,6 +284,15 @@ py -3.13 -m venv .venv
 python -m pip install -e ".[dev]"
 ```
 
+Extras facultatifs, à combiner (ex. `".[dev,dashboard,ml]"`) :
+
+| Extra | Contenu | Pour |
+|---|---|---|
+| `dev` | pytest, ruff | tests et qualité du code |
+| `dashboard` | Streamlit | `velov-dashboard` |
+| `notebook` | JupyterLab, matplotlib, pandas | notebooks d'exploration et de résultats |
+| `ml` | scikit-learn | `velov-forecast --model`, `velov-results --model` |
+
 Configuration facultative : copier `.env.example` en `.env` et modifier les valeurs voulues.
 
 ## Tests et qualité
@@ -301,15 +310,37 @@ Les tests n'appellent jamais le réseau : les réponses de l'API sont simulées.
 ```
 src/velov_pipeline/   code du pipeline (package Python)
 tests/                tests pytest
-notebooks/            exploration des données
-scripts/              scripts d'exploitation (planification, vérifications)
+notebooks/            exploration (01) et résultats (02)
+scripts/              scripts d'exploitation (planification, vérifications, copie depuis la VM)
+deploy/linux/         installation de la collecte sur une VM Linux (minuteurs systemd)
 data/                 base DuckDB locale (ignorée par Git)
 logs/                 journaux du collecteur (ignorés par Git)
 ```
 
 ## Résultats
 
-Prévu : cette section sera rédigée à partir des résultats réellement obtenus (vers le 26/12/2026, après 4 semaines de données).
+### Chiffres
+
+Prévu : à remplir vers le 26/12/2026, sur au moins 28 jours de données, avec la sortie de `velov-results --model` (relue, puis recopiée à la main). Si le modèle ne bat pas la persistance, ce sera écrit tel quel.
+
+| Élément | Valeur |
+|---|---|
+| Période et jours couverts | prévu |
+| Trous de collecte | prévu |
+| MAE / RMSE persistance | prévu |
+| MAE / RMSE moyenne station x heure | prévu |
+| MAE / RMSE gradient boosting | prévu |
+
+### Limites connues
+
+- **Peu de données à ce jour** : au 01/12/2026, environ 1,5 jour de relevés et 3 trous de collecte (17 h 30 au total, dont 13 h 25 le 30/11). Les chiffres obtenus maintenant sont une démonstration technique, sans valeur de conclusion.
+- **Une seule saison** : même avec 4 semaines, les données couvrent décembre seulement. Rien ne sera dit sur l'été ou sur l'effet des vacances.
+- **Météo approchée** : sorties de modèle Open-Meteo pour un seul point au centre de Lyon, pas des mesures par quartier.
+- **Modèle simple** : paramètres par défaut, sans réglage. Ses moyennes par station sont calculées sur l'apprentissage en incluant la cible de chaque ligne, ce qui peut le rendre trop confiant quand l'historique est court.
+- **Stations exclues** : ateliers, stations jamais en service ou figées depuis plus de 7 jours ne sont pas analysées.
+- **Collecte sur PC** : avec la tâche Windows, pas de relevé quand le PC est éteint ou en veille ; le kit VM Linux évite ce problème.
+
+### Régénérer les chiffres
 
 Les chiffres se régénèrent depuis la copie d'analyse, en lecture seule, avec `velov-results` :
 
