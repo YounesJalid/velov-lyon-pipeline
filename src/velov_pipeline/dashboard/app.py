@@ -60,14 +60,24 @@ def load(db_path: str, version: float) -> dict:
         }
 
 
+def describe_source(path) -> str:
+    """Âge du fichier source : une source figée doit se voir avant de cliquer."""
+    if not path.exists():
+        return "introuvable"
+    modified = pd.Timestamp(path.stat().st_mtime, unit="s", tz="UTC").tz_convert("Europe/Paris")
+    return f"modifiée le {modified:%d/%m/%Y %H:%M}"
+
+
 # ------------------------------------------------------------------ barre latérale
 with st.sidebar:
     st.header("Données")
+    source = settings.resolved_analysis_source()
     st.caption(f"Copie d'analyse : `{settings.analysis_db_path}`")
-    if st.button("Rafraîchir les données", help="Recopie la base de production (lecture seule)"):
+    st.caption(f"Source du rafraîchissement : `{source}` ({describe_source(source)})")
+    if st.button("Rafraîchir les données", help="Recopie la base source (lecture seule)"):
         try:
-            with st.spinner("Copie de la base de production…"):
-                make_snapshot(settings.analysis_source_db, settings.analysis_db_path)
+            with st.spinner("Copie de la base source…"):
+                make_snapshot(source, settings.analysis_db_path)
             st.cache_data.clear()
             st.success("Données rafraîchies.")
         except (FileNotFoundError, ValueError, duckdb.Error) as exc:

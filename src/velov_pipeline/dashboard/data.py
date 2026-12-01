@@ -12,31 +12,11 @@ import duckdb
 import pandas as pd
 
 from velov_pipeline.quality import QualityReport, run_checks
+from velov_pipeline.storage.exclusions import excluded_station_ids
 
 # Une tranche météo n'est commentée qu'avec au moins ce nombre d'heures distinctes.
 MIN_WEATHER_HOURS = 3
 TEMP_STEP_C = 2
-
-# Mêmes critères que la section 1 du notebook, mais recalculés à chaque copie.
-EXCLUDED_STATIONS_SQL = """
-    WITH etat AS (
-        SELECT station_id, bool_or(in_service) AS deja_en_service
-        FROM v_station_fill GROUP BY station_id
-    ),
-    dernier AS (
-        SELECT station_id, last_reported_utc, feed_last_updated_utc
-        FROM station_status
-        WHERE feed_last_updated_utc = (SELECT max(feed_last_updated_utc) FROM station_status)
-    )
-    SELECT s.station_id
-    FROM stations AS s
-    LEFT JOIN etat AS e USING (station_id)
-    LEFT JOIN dernier AS d USING (station_id)
-    WHERE NOT coalesce(e.deja_en_service, FALSE)
-       OR d.last_reported_utc < d.feed_last_updated_utc - INTERVAL 7 DAY
-       OR s.name ILIKE '%atelier%'
-       OR trim(s.name) = ''
-"""
 
 
 @dataclass(frozen=True)
@@ -56,7 +36,7 @@ class DashboardData:
 
     def __init__(self, conn: duckdb.DuckDBPyConnection) -> None:
         self.conn = conn
-        self.excluded = [r[0] for r in conn.execute(EXCLUDED_STATIONS_SQL).fetchall()]
+        self.excluded = excluded_station_ids(conn)
 
     def _df(self, query: str, params: list | None = None) -> pd.DataFrame:
         return self.conn.execute(query, params or []).df()

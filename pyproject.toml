@@ -28,6 +28,10 @@ dev = [
 dashboard = [
     "streamlit>=1.40",
 ]
+# Prévision par modèle (velov-forecast --model) : pip install -e ".[ml]"
+ml = [
+    "scikit-learn>=1.5",
+]
 notebook = [
     "jupyterlab>=4.2",
     "matplotlib>=3.9",
@@ -42,6 +46,8 @@ velov-quality = "velov_pipeline.quality_cli:main"
 velov-weather = "velov_pipeline.weather_cli:main"
 velov-snapshot = "velov_pipeline.snapshot:main"
 velov-dashboard = "velov_pipeline.dashboard.launch:main"
+velov-forecast = "velov_pipeline.forecast_cli:main"
+velov-results = "velov_pipeline.results_cli:main"
 
 [project.urls]
 Repository = "https://github.com/YounesJalid/velov-lyon-pipeline"

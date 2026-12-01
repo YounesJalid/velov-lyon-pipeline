@@ -2,9 +2,9 @@
 
 [![CI](https://github.com/YounesJalid/velov-lyon-pipeline/actions/workflows/ci.yml/badge.svg?branch=develop)](https://github.com/YounesJalid/velov-lyon-pipeline/actions/workflows/ci.yml)
 
-Pipeline de données temps réel sur les stations **Vélo'v** de la Métropole de Lyon : collecte automatique, stockage, analyse SQL, dashboard et (plus tard) prévision de disponibilité.
+Pipeline de données temps réel sur les stations **Vélo'v** de la Métropole de Lyon : collecte automatique, stockage, analyse SQL, dashboard et prévision de disponibilité à une heure.
 
-> **État du projet : en cours de construction.** Les sections marquées « prévu » ne sont pas encore réalisées.
+> **État du projet (01/12/2026)** : collecte, stockage, analyse SQL, dashboard, alertes, contrôles de qualité et code de prévision sont faits et testés. L'évaluation de la prévision attend 4 semaines de données (vers le 26/12/2026). Les éléments marqués « prévu » ne sont pas encore réalisés.
 
 ## Objectif
 
@@ -22,7 +22,7 @@ Constituer mon propre historique de disponibilité des stations, l'analyser (tau
 | Licence | Licence Ouverte v2.0 (Etalab), d'après data.gouv.fr ; le flux renvoie aussi vers la [licence ouverte JCDecaux](https://developer.jcdecaux.com/files/Open-Licence-fr.pdf) | 2026-11-29 |
 | Fréquence de mise à jour | ~60 s (mesurée : `last_updated` de `station_status` change environ chaque minute) | 2026-11-29 |
 
-La collecte prévue (toutes les 5 minutes) reste bien en dessous de la fréquence de mise à jour du flux.
+La collecte (toutes les 5 minutes) reste bien en dessous de la fréquence de mise à jour du flux.
 
 ### Météo
 
@@ -45,13 +45,18 @@ Limite importante : pour les heures passées, cet endpoint renvoie des **sorties
 | Collecteur GBFS (validation, retries, logs) | fait |
 | Stockage DuckDB sans doublons | fait |
 | Planification : Planificateur de tâches Windows | fait |
-| Planification : migration vers une VM cloud | prévu |
+| Planification : kit VM Linux (minuteurs systemd, `deploy/linux`) | fait |
+| Rapatriement des données de la VM (`pull_vm_data.ps1`, `velov-snapshot`) | fait |
+| Alertes de collecte (`velov-alert`) | fait |
+| Contrôles de qualité des données (`velov-quality`) | fait |
 | CI GitHub Actions (pytest + ruff) | fait |
 | Météo Open-Meteo | fait |
 | Transformations SQL | fait |
 | Notebook d'exploration | première analyse faite sur 29 relevés (conclusions provisoires, à réécrire avec plus de données) |
-| Dashboard Streamlit | fait (première version) |
-| Prévision | prévu (après 4 à 6 semaines de données) |
+| Dashboard Streamlit (5 onglets, source VM par défaut) | fait |
+| Prévision : jeu d'apprentissage et baselines (`velov-forecast`) | fait (démo technique, non concluante avant 4 semaines de données) |
+| Prévision : modèle gradient boosting (`velov-forecast --model`) | code fait ; évaluation prévue vers le 26/12/2026, après 4 semaines de données |
+| Chiffres de la section Résultats (`velov-results`) | fait (à relancer sur 4 semaines de données) |
 
 ## Modèle de données
 
@@ -202,7 +207,7 @@ Codes de sortie : `0` aucune erreur, `1` au moins une erreur (ou un avertissemen
 
 `velov-alert --dry-run` affiche les messages sans rien envoyer ni enregistrer. Codes de sortie : `0` collecte saine, `1` collecte en panne, `2` envoi impossible (nouvel essai au passage suivant). Les erreurs d'envoi n'affichent jamais l'URL du webhook ni le jeton.
 
-Limites connues de l'option Windows : pas de collecte quand le PC est éteint, en veille ou sans session ouverte. `velov-check` liste les trous de collecte. Une migration vers une machine cloud est prévue.
+Limites connues de l'option Windows : pas de collecte quand le PC est éteint, en veille ou sans session ouverte. `velov-check` liste les trous de collecte. Pour une collecte continue, utiliser le kit VM Linux décrit plus haut.
 
 Codes de sortie de `velov-collect` : `0` succès, `1` échec de collecte (réseau, flux invalide ; enregistré dans `collection_runs`), `2` erreur de base de données. Les logs sont écrits dans `logs/collector.log` (heure locale de la machine).
 
@@ -234,7 +239,7 @@ $env:VELOV_VM_HOST = "<adresse de la VM>"
 .\scripts\pull_vm_data.ps1 -KeyPath "$env:USERPROFILE\.ssh\<clé privée>"
 ```
 
-Pour que le bouton du dashboard utilise cette copie, définir `VELOV_ANALYSIS_SOURCE_DB` (chemin absolu de `data\vm\velov.duckdb`) dans `.env`. Les stations fermées, figées ou ateliers sont exclues, avec les mêmes critères que le notebook. Par défaut, `velov-dashboard` n'est accessible que depuis ce PC (`localhost`) et n'envoie aucune statistique d'usage à Streamlit.
+Le bouton « Rafraîchir les données » et `velov-snapshot` utilisent automatiquement ce miroir s'il existe (sinon l'ancien dossier de déploiement du PC) ; la barre latérale affiche la source utilisée et sa date de modification. `VELOV_ANALYSIS_SOURCE_DB` force une autre source. Les stations fermées, figées ou ateliers sont exclues, avec les mêmes critères que le notebook. Par défaut, `velov-dashboard` n'est accessible que depuis ce PC (`localhost`) et n'envoie aucune statistique d'usage à Streamlit.
 
 ## Exploration (notebook)
 
@@ -242,11 +247,32 @@ Le notebook [`01_exploration.ipynb`](notebooks/01_exploration.ipynb) travaille s
 
 ```powershell
 python -m pip install -e ".[notebook]"
-velov-snapshot                      # copie la base du dossier de déploiement vers data/analysis.duckdb
+velov-snapshot                      # copie la base source (miroir VM ou déploiement PC) vers data/analysis.duckdb
 python -m jupyter lab               # lancer Jupyter avec le Python du venv
 ```
 
+Le notebook [`02_resultats.ipynb`](notebooks/02_resultats.ipynb) régénère les chiffres et les graphiques de la section Résultats (relevés par heure avec les trous de collecte, tableau MAE/RMSE de la prévision), avec les mêmes fonctions que `velov-results`. Paramètres en tête (`DB_PATH`, `GAP_MIN`, `WITH_MODEL`) ; aucune conclusion n'y est écrite d'avance. Il complète `01_exploration.ipynb` sans le remplacer.
+
 `velov-snapshot` ouvre la base source en lecture seule une fraction de seconde, copie tables et vues, et réessaie si le collecteur est en train d'écrire. Chemins configurables : `VELOV_ANALYSIS_SOURCE_DB`, `VELOV_ANALYSIS_DB_PATH`.
+
+## Prévision (baselines)
+
+Objectif : prévoir le nombre de vélos d'une station dans une heure. Avant tout modèle, `velov-forecast` construit le jeu d'apprentissage et mesure deux prévisions de référence, qu'un modèle devra battre :
+
+```powershell
+velov-snapshot          # rafraîchir la copie d'analyse
+velov-forecast          # ou --json ; --horizon-min, --slot-min, --test-share, --db
+python -m pip install -e ".[ml]"
+velov-forecast --model # ajoute le modèle au tableau
+```
+
+- **Jeu d'apprentissage** : relevés regroupés par créneau de 15 min (dernier relevé du créneau). Cible : vélos disponibles dans le créneau situé 1 h plus tard. Si ce créneau n'a pas été collecté, la ligne est écartée (aucune interpolation). Station en service aux deux instants, mêmes exclusions que le dashboard. Variables : heure locale, jour de la semaine, vélos et places actuels, température et pluie de l'heure (sorties de modèle Open-Meteo).
+- **Découpage temporel sans fuite** : une coupure, placée à 80 % de la période, sépare l'apprentissage (cibles connues avant la coupure) du test (origines après la coupure). Rien d'observé après la coupure ne sert à l'apprentissage ; un test le vérifie.
+- **Baselines** : *persistance* (autant de vélos que maintenant) et *moyenne station x heure* (moyenne de la cible sur l'apprentissage par station, heure locale et semaine/week-end ; à défaut moyenne de la station, puis persistance). Métriques : MAE et RMSE en nombre de vélos.
+
+- **Modèle** (`--model`, extra `[ml]` : scikit-learn) : `HistGradientBoostingRegressor`, paramètres par défaut, graine fixe, sans réglage. Mêmes données, même coupure et mêmes métriques que les baselines. Variables : vélos et places actuels, heure de la cible (sinus/cosinus), jour, week-end, météo, et les deux moyennes ci-dessus calculées sur l'apprentissage. La station n'est pas une variable catégorielle (plus de 255 stations, limite du modèle) : les moyennes la remplacent. Limite : sur l'apprentissage, ces moyennes incluent la cible de la ligne, ce qui peut rendre le modèle trop confiant quand l'historique est court. Une variable vide sur toute la période d'apprentissage (météo absente) est ignorée.
+
+Codes de sortie : `0` évaluation faite, `1` pas assez de données, `2` base absente ou illisible (ou scikit-learn absent avec `--model`). En dessous de 28 jours de données, la sortie l'indique : **démo technique, non concluante**. Une seule saison est couverte ; le modèle final sera évalué sur environ 4 semaines de données (choix fait pour finir plus tôt), sans saisonnalité annuelle.
 
 ## Installation
 
@@ -257,6 +283,15 @@ py -3.13 -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -e ".[dev]"
 ```
+
+Extras facultatifs, à combiner (ex. `".[dev,dashboard,ml]"`) :
+
+| Extra | Contenu | Pour |
+|---|---|---|
+| `dev` | pytest, ruff | tests et qualité du code |
+| `dashboard` | Streamlit | `velov-dashboard` |
+| `notebook` | JupyterLab, matplotlib, pandas | notebooks d'exploration et de résultats |
+| `ml` | scikit-learn | `velov-forecast --model`, `velov-results --model` |
 
 Configuration facultative : copier `.env.example` en `.env` et modifier les valeurs voulues.
 
@@ -275,15 +310,47 @@ Les tests n'appellent jamais le réseau : les réponses de l'API sont simulées.
 ```
 src/velov_pipeline/   code du pipeline (package Python)
 tests/                tests pytest
-notebooks/            exploration des données
-scripts/              scripts d'exploitation (planification, vérifications)
+notebooks/            exploration (01) et résultats (02)
+scripts/              scripts d'exploitation (planification, vérifications, copie depuis la VM)
+deploy/linux/         installation de la collecte sur une VM Linux (minuteurs systemd)
 data/                 base DuckDB locale (ignorée par Git)
 logs/                 journaux du collecteur (ignorés par Git)
 ```
 
 ## Résultats
 
-Prévu : cette section sera rédigée à partir des résultats réellement obtenus.
+### Chiffres
+
+Prévu : à remplir vers le 26/12/2026, sur au moins 28 jours de données, avec la sortie de `velov-results --model` (relue, puis recopiée à la main). Si le modèle ne bat pas la persistance, ce sera écrit tel quel.
+
+| Élément | Valeur |
+|---|---|
+| Période et jours couverts | prévu |
+| Trous de collecte | prévu |
+| MAE / RMSE persistance | prévu |
+| MAE / RMSE moyenne station x heure | prévu |
+| MAE / RMSE gradient boosting | prévu |
+
+### Limites connues
+
+- **Peu de données à ce jour** : au 01/12/2026, environ 1,5 jour de relevés et 3 trous de collecte (17 h 30 au total, dont 13 h 25 le 30/11). Les chiffres obtenus maintenant sont une démonstration technique, sans valeur de conclusion.
+- **Une seule saison** : même avec 4 semaines, les données couvrent décembre seulement. Rien ne sera dit sur l'été ou sur l'effet des vacances.
+- **Météo approchée** : sorties de modèle Open-Meteo pour un seul point au centre de Lyon, pas des mesures par quartier.
+- **Modèle simple** : paramètres par défaut, sans réglage. Ses moyennes par station sont calculées sur l'apprentissage en incluant la cible de chaque ligne, ce qui peut le rendre trop confiant quand l'historique est court.
+- **Stations exclues** : ateliers, stations jamais en service ou figées depuis plus de 7 jours ne sont pas analysées.
+- **Collecte sur PC** : avec la tâche Windows, pas de relevé quand le PC est éteint ou en veille ; le kit VM Linux évite ce problème.
+
+### Régénérer les chiffres
+
+Les chiffres se régénèrent depuis la copie d'analyse, en lecture seule, avec `velov-results` :
+
+```powershell
+velov-snapshot
+velov-results --model                              # Markdown à l'écran
+velov-results --model --output data/resultats.md   # ou --json ; data/ est ignoré par Git
+```
+
+La sortie contient le volume de données (période, jours, relevés, stations), les trous de collecte mesurés sur les relevés réellement présents (seuil `--gap-min`, 15 min par défaut) et le tableau MAE/RMSE de la prévision (`--no-forecast` pour l'omettre). Elle ne dépend que des données : deux exécutions sur la même base donnent le même texte. Sous 28 jours de données, elle commence par « Démo technique, non concluante ». La commande n'écrit jamais dans le README : les chiffres sont relus puis recopiés à la main.
 
 ## Licence
 
