@@ -174,6 +174,32 @@ VELOV_ALERT_TELEGRAM_BOT_TOKEN=...     # bot créé avec @BotFather
 VELOV_ALERT_TELEGRAM_CHAT_ID=...
 ```
 
+### Contrôles de qualité des données
+
+`velov-alert` vérifie que la collecte tourne ; `velov-quality` vérifie que les données collectées sont plausibles, sur les 24 dernières heures (`--hours` pour changer la fenêtre). Toutes les requêtes sont en lecture seule.
+
+| Contrôle | Avertissement | Erreur |
+|---|---|---|
+| Bornes des relevés : compteur négatif, mécaniques + électriques ≠ vélos, date de relevé dans le futur, station inconnue | – | au moins 1 relevé |
+| Vélos + bornettes > capacité + 2 (stations de capacité connue) | > 1 % des relevés | > 5 % |
+| Écart du nombre de stations par relevé à la médiane | > 2 % | > 20 % |
+| Stations absentes des 30 dernières minutes du flux | au moins 1 | – |
+| Stations rejetées à l'ingestion | > 1 % | > 10 % |
+| Retard du flux GBFS (publication → lecture) | > 10 min | > 30 min |
+| Station en service aux compteurs inchangés sur toute la fenêtre (≥ 100 relevés) | au moins 1 | – |
+| Âge de la dernière récupération météo | > 3 h | > 12 h |
+| Heures complètes sans météo | ≥ 1 | ≥ 6 |
+| Météo hors bornes physiques (valeur manquante : avertissement) | valeur manquante | hors bornes |
+
+Les seuils sont des valeurs initiales, calibrées sur les données réelles du 1er décembre 2026 (112 544 relevés : 0 valeur impossible, 3 dépassements de capacité, retard du flux de 87 s au plus). Ils seront revus avec plus d'historique. Sont volontairement absents :
+
+- les doublons : la clé primaire (station, version du flux) les rend impossibles ;
+- vélos + bornettes + désactivés < capacité : c'est le cas de 23 % des relevés réels, la capacité déclarée n'est pas une somme exacte ;
+- les stations muettes depuis plus de 24 h (9 stations, dont 6 depuis plus d'un an) : comportement connu du flux, affiché pour information seulement ;
+- les trous et échecs de collecte, déjà couverts par `velov-check` et `velov-alert`.
+
+Codes de sortie : `0` aucune erreur, `1` au moins une erreur (ou un avertissement avec `--strict`), `2` base absente ou illisible. `--json` donne une sortie lisible par un programme. Le résumé quotidien de `velov-alert --summary` inclut une section « Qualité des données » qui liste seulement les contrôles en défaut ; si les contrôles échouent, le résumé part quand même.
+
 `velov-alert --dry-run` affiche les messages sans rien envoyer ni enregistrer. Codes de sortie : `0` collecte saine, `1` collecte en panne, `2` envoi impossible (nouvel essai au passage suivant). Les erreurs d'envoi n'affichent jamais l'URL du webhook ni le jeton.
 
 Limites connues de l'option Windows : pas de collecte quand le PC est éteint, en veille ou sans session ouverte. `velov-check` liste les trous de collecte. Une migration vers une machine cloud est prévue.
