@@ -159,6 +159,23 @@ Migration depuis le PC (une seule fois, pour garder l'historique) :
 
 Ne jamais laisser les deux collecteurs actifs en même temps : on obtiendrait deux bases séparées.
 
+### Alertes de collecte
+
+`velov-alert` prévient quand la collecte s'arrête (dernier succès il y a plus de 15 min), puis quand elle reprend. Il signale aussi un trou refermé entre deux vérifications. Un fichier d'état (`data/alert_state.json`, hors Git) évite les doublons : un seul message par panne, puis un rappel toutes les 6 h tant qu'elle dure. `velov-alert --summary` envoie un résumé quotidien (le diagnostic de `velov-check`).
+
+Sur Linux, `install.sh` installe deux minuteurs : vérification toutes les 10 minutes (décalée des collectes) et résumé à 7 h, heure de Paris. Sans canal configuré, les messages s'écrivent seulement dans le journal du service (`journalctl --user -u velov-alert`). Pour les recevoir sur le téléphone, renseigner dans `.env` (jamais commité) l'un des canaux :
+
+```bash
+VELOV_ALERT_CHANNEL=discord
+VELOV_ALERT_DISCORD_WEBHOOK_URL=...    # Discord : Paramètres du salon > Intégrations > Webhooks
+# ou
+VELOV_ALERT_CHANNEL=telegram
+VELOV_ALERT_TELEGRAM_BOT_TOKEN=...     # bot créé avec @BotFather
+VELOV_ALERT_TELEGRAM_CHAT_ID=...
+```
+
+`velov-alert --dry-run` affiche les messages sans rien envoyer ni enregistrer. Codes de sortie : `0` collecte saine, `1` collecte en panne, `2` envoi impossible (nouvel essai au passage suivant). Les erreurs d'envoi n'affichent jamais l'URL du webhook ni le jeton.
+
 Limites connues de l'option Windows : pas de collecte quand le PC est éteint, en veille ou sans session ouverte. `velov-check` liste les trous de collecte. Une migration vers une machine cloud est prévue.
 
 Codes de sortie de `velov-collect` : `0` succès, `1` échec de collecte (réseau, flux invalide ; enregistré dans `collection_runs`), `2` erreur de base de données. Les logs sont écrits dans `logs/collector.log` (heure locale de la machine).
