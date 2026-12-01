@@ -73,3 +73,13 @@ def test_launcher_defaults_to_localhost_without_usage_stats():
     # Une option explicite de l'utilisateur n'est pas écrasée.
     custom = build_argv(["--server.address", "0.0.0.0"])
     assert custom.count("--server.address") == 1
+
+
+def test_sidebar_shows_refresh_source(app_with_db):
+    at = app_with_db.run()
+    assert any(
+        "Source du rafraîchissement" in c.value
+        and "absent.duckdb" in c.value
+        and "introuvable" in c.value
+        for c in at.sidebar.caption
+    )

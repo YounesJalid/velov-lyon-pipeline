@@ -21,6 +21,9 @@ PROJECT_ROOT = Path(__file__).resolve().parents[2]
 # transport.data.gouv.fr « VLS Vélo'v Lyon » et vérifiée le 2026-11-29.
 DEFAULT_GBFS_URL = "https://download.data.grandlyon.com/files/rdata/jcd_jcdecaux.jcdvelov/gbfs.json"
 
+# Collecte sur le PC (tâche planifiée Windows, avant la VM) : dossier de déploiement séparé.
+LEGACY_DEPLOY_DB = PROJECT_ROOT.parent / "velov-lyon-pipeline-deploy" / "data" / "velov.duckdb"
+
 DEFAULT_USER_AGENT = (
     f"velov-lyon-pipeline/{__version__} (+https://github.com/YounesJalid/velov-lyon-pipeline)"
 )
@@ -60,10 +63,12 @@ class Settings(BaseSettings):
     log_dir: Path = PROJECT_ROOT / "logs"
     log_level: str = "INFO"
 
-    # --- Analyse : base de production à copier (dossier de déploiement) et copie locale
-    analysis_source_db: Path = (
-        PROJECT_ROOT.parent / "velov-lyon-pipeline-deploy" / "data" / "velov.duckdb"
-    )
+    # --- Analyse : base à copier pour le dashboard et le notebook, et copie locale.
+    # Sans valeur explicite, la source est choisie par ``resolved_analysis_source`` :
+    # le miroir de la VM (scripts/pull_vm_data.ps1) s'il existe, sinon l'ancien
+    # dossier de déploiement Windows.
+    analysis_source_db: Path | None = None
+    vm_mirror_db: Path = PROJECT_ROOT / "data" / "vm" / "velov.duckdb"
     analysis_db_path: Path = PROJECT_ROOT / "data" / "analysis.duckdb"
 
     # --- Alertes de collecte (velov-alert). Les secrets restent dans .env, jamais dans Git.
@@ -74,6 +79,14 @@ class Settings(BaseSettings):
     alert_max_age_min: float = Field(default=15, gt=0)
     alert_reminder_h: float = Field(default=6, gt=0)
     alert_state_path: Path = PROJECT_ROOT / "data" / "alert_state.json"
+
+    def resolved_analysis_source(self) -> Path:
+        """Base à copier : valeur explicite, sinon miroir VM, sinon déploiement PC."""
+        if self.analysis_source_db is not None:
+            return self.analysis_source_db
+        if self.vm_mirror_db.exists():
+            return self.vm_mirror_db
+        return LEGACY_DEPLOY_DB
 
 
 @lru_cache

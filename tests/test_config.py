@@ -34,3 +34,23 @@ def test_environment_variables_override_defaults(monkeypatch):
 def test_invalid_values_are_rejected(field, value):
     with pytest.raises(ValidationError):
         make_settings(**{field: value})
+
+
+def test_analysis_source_prefers_explicit_value_then_vm_mirror(tmp_path, monkeypatch):
+    from velov_pipeline.config import LEGACY_DEPLOY_DB
+
+    monkeypatch.delenv("VELOV_ANALYSIS_SOURCE_DB", raising=False)
+    mirror = tmp_path / "vm" / "velov.duckdb"
+
+    # Pas de miroir VM : l'ancien dossier de déploiement du PC.
+    assert make_settings(vm_mirror_db=mirror).resolved_analysis_source() == LEGACY_DEPLOY_DB
+
+    # Miroir VM présent : il devient la source par défaut.
+    mirror.parent.mkdir()
+    mirror.touch()
+    assert make_settings(vm_mirror_db=mirror).resolved_analysis_source() == mirror
+
+    # Une valeur explicite gagne toujours.
+    explicit = tmp_path / "autre.duckdb"
+    settings = make_settings(vm_mirror_db=mirror, analysis_source_db=explicit)
+    assert settings.resolved_analysis_source() == explicit
