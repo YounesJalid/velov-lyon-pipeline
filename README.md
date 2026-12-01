@@ -132,7 +132,7 @@ py -3.13 -m venv .venv
 .\scripts\install_scheduled_task.ps1    # la tâche pointe vers ce dossier
 ```
 
-Après chaque fusion dans `main` : `.\scripts\update_deployment.ps1` (depuis le dossier de déploiement). Le script met la tâche en pause, fait un `git pull --ff-only`, réinstalle le package, puis relance la tâche.
+Après chaque fusion dans `main` : `.\scripts\update_deployment.ps1` (depuis le dossier de déploiement). Le script met la tâche en pause, fait un `git pull --ff-only`, réinstalle le package, puis relance la tâche. Une tâche déjà désactivée (par exemple après le passage de la collecte sur une VM Linux) reste désactivée : le script ne relance que ce qu'il a lui-même mis en pause.
 
 Pour lire les données collectées depuis le dossier de développement (notebook, dashboard) : DuckDB n'autorise qu'**un seul processus écrivain, ou plusieurs lecteurs, mais pas les deux en même temps**. Une connexion laissée ouverte, même en lecture seule, fait donc échouer la collecte suivante (l'échec apparaît dans `logs/collector.log` et comme trou dans `velov-check`). Deux bonnes pratiques :
 
