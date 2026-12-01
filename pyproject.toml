@@ -42,6 +42,7 @@ velov-quality = "velov_pipeline.quality_cli:main"
 velov-weather = "velov_pipeline.weather_cli:main"
 velov-snapshot = "velov_pipeline.snapshot:main"
 velov-dashboard = "velov_pipeline.dashboard.launch:main"
+velov-forecast = "velov_pipeline.forecast_cli:main"
 
 [project.urls]
 Repository = "https://github.com/YounesJalid/velov-lyon-pipeline"
