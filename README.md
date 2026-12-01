@@ -234,7 +234,7 @@ $env:VELOV_VM_HOST = "<adresse de la VM>"
 .\scripts\pull_vm_data.ps1 -KeyPath "$env:USERPROFILE\.ssh\<clé privée>"
 ```
 
-Pour que le bouton du dashboard utilise cette copie, définir `VELOV_ANALYSIS_SOURCE_DB` (chemin absolu de `data\vm\velov.duckdb`) dans `.env`. Les stations fermées, figées ou ateliers sont exclues, avec les mêmes critères que le notebook. Par défaut, `velov-dashboard` n'est accessible que depuis ce PC (`localhost`) et n'envoie aucune statistique d'usage à Streamlit.
+Le bouton « Rafraîchir les données » et `velov-snapshot` utilisent automatiquement ce miroir s'il existe (sinon l'ancien dossier de déploiement du PC) ; la barre latérale affiche la source utilisée et sa date de modification. `VELOV_ANALYSIS_SOURCE_DB` force une autre source. Les stations fermées, figées ou ateliers sont exclues, avec les mêmes critères que le notebook. Par défaut, `velov-dashboard` n'est accessible que depuis ce PC (`localhost`) et n'envoie aucune statistique d'usage à Streamlit.
 
 ## Exploration (notebook)
 
@@ -242,7 +242,7 @@ Le notebook [`01_exploration.ipynb`](notebooks/01_exploration.ipynb) travaille s
 
 ```powershell
 python -m pip install -e ".[notebook]"
-velov-snapshot                      # copie la base du dossier de déploiement vers data/analysis.duckdb
+velov-snapshot                      # copie la base source (miroir VM ou déploiement PC) vers data/analysis.duckdb
 python -m jupyter lab               # lancer Jupyter avec le Python du venv
 ```
 

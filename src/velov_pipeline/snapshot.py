@@ -70,7 +70,7 @@ def make_snapshot(
 def main(argv: list[str] | None = None) -> int:
     settings = get_settings()
     parser = argparse.ArgumentParser(description="Copie la base de production pour l'analyse.")
-    parser.add_argument("--source", type=Path, default=settings.analysis_source_db)
+    parser.add_argument("--source", type=Path, default=settings.resolved_analysis_source())
     parser.add_argument("--dest", type=Path, default=settings.analysis_db_path)
     args = parser.parse_args(argv)
 
