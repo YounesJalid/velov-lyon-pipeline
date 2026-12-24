@@ -70,6 +70,8 @@ class Settings(BaseSettings):
     analysis_source_db: Path | None = None
     vm_mirror_db: Path = PROJECT_ROOT / "data" / "vm" / "velov.duckdb"
     analysis_db_path: Path = PROJECT_ROOT / "data" / "analysis.duckdb"
+    # Démo publique : données figées, ni rafraîchissement ni chemin local à l'écran.
+    demo_mode: bool = False
 
     # --- Alertes de collecte (velov-alert). Les secrets restent dans .env, jamais dans Git.
     alert_channel: Literal["stdout", "discord", "telegram"] = "stdout"

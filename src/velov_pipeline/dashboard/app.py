@@ -5,6 +5,9 @@ Lancer :  velov-dashboard        (ou : streamlit run src/velov_pipeline/dashboar
 Le dashboard lit la COPIE d'analyse (data/analysis.duckdb), jamais la base de
 production : une connexion ouverte sur celle-ci ferait échouer la collecte.
 Le bouton « Rafraîchir les données » recopie la base de production.
+
+En mode démo (``VELOV_DEMO_MODE=1``, voir demo/streamlit_app.py), les données sont
+figées : pas de bouton, pas de chemin local, et un bandeau donne la période couverte.
 """
 
 import duckdb
@@ -71,17 +74,20 @@ def describe_source(path) -> str:
 # ------------------------------------------------------------------ barre latérale
 with st.sidebar:
     st.header("Données")
-    source = settings.resolved_analysis_source()
-    st.caption(f"Copie d'analyse : `{settings.analysis_db_path}`")
-    st.caption(f"Source du rafraîchissement : `{source}` ({describe_source(source)})")
-    if st.button("Rafraîchir les données", help="Recopie la base source (lecture seule)"):
-        try:
-            with st.spinner("Copie de la base source…"):
-                make_snapshot(source, settings.analysis_db_path)
-            st.cache_data.clear()
-            st.success("Données rafraîchies.")
-        except (FileNotFoundError, ValueError, duckdb.Error) as exc:
-            st.error(f"Copie impossible : {exc}")
+    if settings.demo_mode:
+        st.caption("Démo publique : données figées, sans lien avec le serveur de collecte.")
+    else:
+        source = settings.resolved_analysis_source()
+        st.caption(f"Copie d'analyse : `{settings.analysis_db_path}`")
+        st.caption(f"Source du rafraîchissement : `{source}` ({describe_source(source)})")
+        if st.button("Rafraîchir les données", help="Recopie la base source (lecture seule)"):
+            try:
+                with st.spinner("Copie de la base source…"):
+                    make_snapshot(source, settings.analysis_db_path)
+                st.cache_data.clear()
+                st.success("Données rafraîchies.")
+            except (FileNotFoundError, ValueError, duckdb.Error) as exc:
+                st.error(f"Copie impossible : {exc}")
 
     st.divider()
     st.caption(
@@ -94,6 +100,9 @@ st.title("🚲 Vélo'v Lyon – disponibilité des stations")
 
 db_path = settings.analysis_db_path
 if not db_path.exists():
+    if settings.demo_mode:
+        st.error("Les données de démonstration sont indisponibles.")
+        st.stop()
     st.info(
         "Aucune copie d'analyse pour l'instant. Cliquer sur « Rafraîchir les données » "
         "(barre latérale) ou lancer `velov-snapshot`."
@@ -109,6 +118,12 @@ if o.last_snapshot_utc is None:
 
 last_local = pd.Timestamp(o.last_snapshot_utc).tz_localize("UTC").tz_convert("Europe/Paris")
 first_local = pd.Timestamp(o.first_snapshot_utc).tz_localize("UTC").tz_convert("Europe/Paris")
+if settings.demo_mode:
+    st.info(
+        f"**Démo : données figées du {first_local:%d/%m/%Y %H:%M} au "
+        f"{last_local:%d/%m/%Y %H:%M}** (heure de Paris), "
+        "un relevé toutes les 5 min. Ce n'est pas du temps réel."
+    )
 st.caption(
     f"Dernier relevé : {last_local:%d/%m/%Y %H:%M} (heure de Paris) · "
     f"{o.n_snapshots} relevés depuis le {first_local:%d/%m/%Y %H:%M} · "

@@ -1,0 +1,9 @@
+# Dépendances de la démo en ligne (versions testées avec Python 3.13).
+# Le paquet velov_pipeline est importé depuis src/ par demo/streamlit_app.py.
+streamlit==1.67.0
+duckdb==2.0.1
+pandas==3.1.1
+pydeck==0.9.3
+pydantic==2.14.4
+pydantic-settings==2.16.3
+httpx==0.29.0
