@@ -4,7 +4,7 @@
 
 Pipeline de données temps réel sur les stations **Vélo'v** de la Métropole de Lyon : collecte automatique, stockage, analyse SQL, dashboard et prévision de disponibilité à une heure.
 
-> **État du projet (01/12/2026)** : collecte, stockage, analyse SQL, dashboard, alertes, contrôles de qualité et code de prévision sont faits et testés. L'évaluation de la prévision attend 4 semaines de données (vers le 26/12/2026). Les éléments marqués « prévu » ne sont pas encore réalisés.
+> **État du projet (24/12/2026)** : collecte, stockage, analyse SQL, dashboard, alertes, contrôles de qualité et code de prévision sont faits et testés. La collecte a repris le 23/12 après une interruption. L'évaluation de la prévision aura lieu au plus tôt le 21/01/2027, après 28 jours complets de données (du 24/12 au 20/01) ; un jour incomplet repousse cette date. Les éléments marqués « prévu » ne sont pas encore réalisés.
 
 ## Objectif
 
@@ -55,7 +55,7 @@ Limite importante : pour les heures passées, cet endpoint renvoie des **sorties
 | Notebook d'exploration | première analyse faite sur 29 relevés (conclusions provisoires, à réécrire avec plus de données) |
 | Dashboard Streamlit (5 onglets, source VM par défaut) | fait |
 | Prévision : jeu d'apprentissage et baselines (`velov-forecast`) | fait (démo technique, non concluante avant 4 semaines de données) |
-| Prévision : modèle gradient boosting (`velov-forecast --model`) | code fait ; évaluation prévue vers le 26/12/2026, après 4 semaines de données |
+| Prévision : modèle gradient boosting (`velov-forecast --model`) | code fait ; évaluation au plus tôt le 21/01/2027, après 28 jours complets de données |
 | Chiffres de la section Résultats (`velov-results`) | fait (à relancer sur 4 semaines de données) |
 
 ## Modèle de données
@@ -178,6 +178,26 @@ VELOV_ALERT_CHANNEL=telegram
 VELOV_ALERT_TELEGRAM_BOT_TOKEN=...     # bot créé avec @BotFather
 VELOV_ALERT_TELEGRAM_CHAT_ID=...
 ```
+
+### Surveillance externe
+
+`velov-alert` tourne sur la même machine que la collecte : si cette machine s'arrête, il ne peut plus prévenir. Un service extérieur, [Healthchecks.io](https://healthchecks.io/) (offre gratuite), couvre ce cas. Il reçoit un ping après chaque collecte réussie et envoie un e-mail quand les pings s'arrêtent (période de 5 min, délai de grâce de 15 min).
+
+L'URL de ping est secrète. Elle reste sur la machine de collecte, dans `~/.config/velov/ping.env` (`chmod 600`), jamais dans le dépôt :
+
+```bash
+VELOV_PING_URL=...
+```
+
+Le ping s'ajoute au service sans modifier le kit, dans `~/.config/systemd/user/velov-collector.service.d/ping.conf` :
+
+```ini
+[Service]
+EnvironmentFile=-%h/.config/velov/ping.env
+ExecStartPost=-/usr/bin/curl -fsS -m 10 --retry 3 ${VELOV_PING_URL}
+```
+
+Puis recharger la configuration : `systemctl --user daemon-reload`. Le ping n'est pas envoyé si la collecte échoue, et un ping en échec ne fait pas échouer la collecte.
 
 ### Contrôles de qualité des données
 
@@ -321,7 +341,7 @@ logs/                 journaux du collecteur (ignorés par Git)
 
 ### Chiffres
 
-Prévu : à remplir vers le 26/12/2026, sur au moins 28 jours de données, avec la sortie de `velov-results --model` (relue, puis recopiée à la main). Si le modèle ne bat pas la persistance, ce sera écrit tel quel.
+Prévu : à remplir au plus tôt le 21/01/2027, sur au moins 28 jours complets de données (du 24/12 au 20/01), avec la sortie de `velov-results --model` (relue, puis recopiée à la main). Si le modèle ne bat pas la persistance, ce sera écrit tel quel.
 
 | Élément | Valeur |
 |---|---|
@@ -333,8 +353,8 @@ Prévu : à remplir vers le 26/12/2026, sur au moins 28 jours de données, avec 
 
 ### Limites connues
 
-- **Peu de données à ce jour** : au 01/12/2026, environ 1,5 jour de relevés et 3 trous de collecte (17 h 30 au total, dont 13 h 25 le 30/11). Les chiffres obtenus maintenant sont une démonstration technique, sans valeur de conclusion.
-- **Une seule saison** : même avec 4 semaines, les données couvrent décembre seulement. Rien ne sera dit sur l'été ou sur l'effet des vacances.
+- **Collecte interrompue** : la VM Spot utilisée au départ a été reprise par l'hébergeur, et rien n'a été collecté du 02/12 au 23/12. La collecte a repris le 23/12 sur une VM standard, dans une base neuve. Les anciens relevés sont archivés et ne servent pas à l'évaluation.
+- **Une seule saison** : les données d'évaluation couvrent fin décembre et janvier. Les vacances de Noël tombent dans la période d'apprentissage, alors que le test (les 20 % les plus récents) porte sur janvier. Rien ne sera dit sur l'été ni sur l'effet des vacances.
 - **Météo approchée** : sorties de modèle Open-Meteo pour un seul point au centre de Lyon, pas des mesures par quartier.
 - **Modèle simple** : paramètres par défaut, sans réglage. Ses moyennes par station sont calculées sur l'apprentissage en incluant la cible de chaque ligne, ce qui peut le rendre trop confiant quand l'historique est court.
 - **Stations exclues** : ateliers, stations jamais en service ou figées depuis plus de 7 jours ne sont pas analysées.
