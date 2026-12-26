@@ -226,6 +226,14 @@ def test_weather_age(db, age_h, expected):
     assert by_name(run_checks(db.conn, NOW))["fraîcheur de la météo"].severity == expected
 
 
+def test_weather_fetched_after_the_reference_date(db):
+    db.healthy()
+    db.conn.execute("UPDATE weather_hourly SET fetched_at_utc = ?", [NOW + timedelta(hours=16)])
+    check = by_name(run_checks(db.conn, NOW))["fraîcheur de la météo"]
+    assert check.severity == "ok"
+    assert check.message == "récupérée après la dernière collecte"
+
+
 @pytest.mark.parametrize("hours_removed, expected", [(1, "warning"), (6, "error")])
 def test_weather_coverage(db, hours_removed, expected):
     db.healthy()

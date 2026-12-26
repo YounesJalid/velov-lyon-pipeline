@@ -279,6 +279,9 @@ def _check_weather_age(conn, now, t: QualityThresholds) -> CheckResult:
     if last is None:
         return _not_evaluable(name, "aucune donnée météo")
     age = now - last
+    if age.total_seconds() < 0:
+        # Copie ou extrait figé : ``now`` est la dernière collecte, la météo a été lue ensuite.
+        return CheckResult(name, "ok", "récupérée après la dernière collecte", 0.0)
     if age > t.weather_age_error:
         severity: Severity = "error"
     elif age > t.weather_age_warn:
