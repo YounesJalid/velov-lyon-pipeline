@@ -54,6 +54,7 @@ Limite importante : pour les heures passées, cet endpoint renvoie des **sorties
 | Transformations SQL | fait |
 | Notebook d'exploration | première analyse faite sur 29 relevés (conclusions provisoires, à réécrire avec plus de données) |
 | Dashboard Streamlit (5 onglets, source VM par défaut) | fait |
+| Démo sur données figées (`demo/`) | prête en local, déploiement prévu |
 | Prévision : jeu d'apprentissage et baselines (`velov-forecast`) | fait (démo technique, non concluante avant 4 semaines de données) |
 | Prévision : modèle gradient boosting (`velov-forecast --model`) | code fait ; évaluation au plus tôt le 21/01/2027, après 28 jours complets de données |
 | Chiffres de la section Résultats (`velov-results`) | fait (à relancer sur 4 semaines de données) |
@@ -261,6 +262,23 @@ $env:VELOV_VM_HOST = "<adresse de la VM>"
 
 Le bouton « Rafraîchir les données » et `velov-snapshot` utilisent automatiquement ce miroir s'il existe (sinon l'ancien dossier de déploiement du PC) ; la barre latérale affiche la source utilisée et sa date de modification. `VELOV_ANALYSIS_SOURCE_DB` force une autre source. Les stations fermées, figées ou ateliers sont exclues, avec les mêmes critères que le notebook. Par défaut, `velov-dashboard` n'est accessible que depuis ce PC (`localhost`) et n'envoie aucune statistique d'usage à Streamlit.
 
+### Démo sur données figées
+
+`demo/streamlit_app.py` affiche le même dashboard sur un petit extrait figé, sans lien avec la VM de collecte. Un bandeau donne la période couverte : ce n'est pas du temps réel. Un déploiement en ligne est prévu.
+
+```powershell
+python -m pip install -r demo\requirements.txt
+streamlit run demo/streamlit_app.py
+```
+
+L'extrait (`demo/extract/*.parquet`, 5 Mo maximum) contient tous les relevés de la période, sans l'adresse des stations ni le détail des erreurs de collecte. La base DuckDB est reconstruite à partir de ces fichiers au démarrage. Pour régénérer l'extrait depuis une copie de la base (jours à l'heure de Paris, fin exclue) :
+
+```powershell
+python -m velov_pipeline.demo_extract --source <copie.duckdb> --start 2026-12-24 --end 2026-12-26
+```
+
+Sources des données : Métropole de Lyon / JCDecaux (Licence Ouverte v2.0) et Open-Meteo (CC BY 4.0).
+
 ## Exploration (notebook)
 
 Le notebook [`01_exploration.ipynb`](notebooks/01_exploration.ipynb) travaille sur une **copie** de la base de production, jamais sur la base elle-même (une connexion ouverte bloquerait la collecte) :
@@ -332,6 +350,7 @@ src/velov_pipeline/   code du pipeline (package Python)
 tests/                tests pytest
 notebooks/            exploration (01) et résultats (02)
 scripts/              scripts d'exploitation (planification, vérifications, copie depuis la VM)
+demo/                 démo publique : point d'entrée, dépendances et extrait figé
 deploy/linux/         installation de la collecte sur une VM Linux (minuteurs systemd)
 data/                 base DuckDB locale (ignorée par Git)
 logs/                 journaux du collecteur (ignorés par Git)

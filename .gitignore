@@ -230,6 +230,8 @@ data/
 *.duckdb
 *.duckdb.wal
 *.parquet
+# Exception : petit extrait figé de la démo publique (5 Mo maximum)
+!demo/extract/*.parquet
 *.db
 *.sqlite
 
