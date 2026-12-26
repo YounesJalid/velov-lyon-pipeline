@@ -1,5 +1,6 @@
 """Démo publique : mêmes écrans que le dashboard, mais données figées et rien de local."""
 
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -10,6 +11,7 @@ from streamlit.testing.v1 import AppTest  # noqa: E402
 
 from tests.dashboard_fixtures import build_db  # noqa: E402
 from velov_pipeline.config import get_settings  # noqa: E402
+from velov_pipeline.demo_extract import EXTRACT_DIR, MAX_EXTRACT_BYTES, extract_size  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 DEMO = ROOT / "demo" / "streamlit_app.py"
@@ -88,3 +90,20 @@ def test_local_dashboard_is_not_in_demo_mode_by_default(clean_env, tmp_path):
     assert [b.label for b in at.button] == ["Rafraîchir les données"]
     assert "Copie d'analyse" in visible_text(at)
     assert "données figées" not in visible_text(at)
+
+
+def test_versioned_extract_stays_small():
+    assert len(list(EXTRACT_DIR.glob("*.parquet"))) == 4
+    assert extract_size(EXTRACT_DIR) <= MAX_EXTRACT_BYTES
+
+
+def test_demo_rebuilds_the_database_from_the_versioned_extract(clean_env, tmp_path):
+    clean_env.delenv("VELOV_ANALYSIS_DB_PATH")
+    clean_env.setattr(tempfile, "tempdir", str(tmp_path))  # base créée dans le dossier du test
+    st.cache_resource.clear()
+    at = AppTest.from_file(str(DEMO), default_timeout=60).run()
+    st.cache_resource.clear()
+    assert not at.exception
+    assert not at.error
+    assert any("données figées du" in i.value for i in at.info)
+    assert len(list(tmp_path.glob("velov-demo-*/velov_demo.duckdb"))) == 1
